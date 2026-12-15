@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 
+import { createBoss, createJobFastForward } from './jobs/boss.js';
 import { appointmentsRoutes } from './modules/appointments/appointments.routes.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { businessHoursRoutes } from './modules/availability/business-hours.routes.js';
@@ -51,7 +52,14 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     connectionString: options.databaseUrl,
     ...(options.databasePoolMax === undefined ? {} : { poolMax: options.databasePoolMax }),
   });
-  await app.register(jobsPlugin, { connectionString: options.databaseUrl });
+  const boss = createBoss({
+    connectionString: options.databaseUrl,
+    role: 'api',
+    onError: (error) => {
+      app.log.error(error, 'pg-boss error');
+    },
+  });
+  await app.register(jobsPlugin, { boss });
   await app.register(cookiePlugin, { secure: options.secureCookies });
   await app.register(rateLimitPlugin, options.rateLimit);
   await app.register(authPlugin, {
@@ -80,7 +88,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   });
 
   if (options.e2eHooks === true) {
-    await app.register(e2eRoutes);
+    await app.register(e2eRoutes, { fastForward: createJobFastForward(boss) });
   }
 
   return app;

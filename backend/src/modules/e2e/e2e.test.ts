@@ -77,6 +77,11 @@ describe('POST /e2e/reminders/:id/fire', () => {
     expect((await fire('not-a-uuid')).statusCode).toBe(400);
   });
 
+  it('Leaves app.jobs without a way to fast-forward, flag or not', () => {
+    expect(hooked.jobs).not.toHaveProperty('runNow');
+    expect(unhooked.jobs).not.toHaveProperty('runNow');
+  });
+
   it('Does not exist without E2E_HOOKS', async () => {
     const appointmentId = randomUUID();
     const jobId = await scheduleReminder(appointmentId, unhooked);
