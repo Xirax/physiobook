@@ -1,6 +1,7 @@
-import { expect, test as base, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
-import { admin, logIn, newPatient, register } from './support/auth.js';
+import { cancelButton, hardCancel, test } from './support/admin.js';
+import { newPatient, register } from './support/auth.js';
 import {
   bookFirstSlotNextWeek,
   firstOpenSlot,
@@ -8,19 +9,6 @@ import {
   type PickedSlot,
 } from './support/booking.js';
 import { datetimeLocal, practiceTimezone } from './support/practice-clock.js';
-
-const test = base.extend<{ adminPage: Page }>({
-  adminPage: async ({ browser }, use) => {
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    await logIn(page, admin);
-    await expect(page).toHaveURL(/\/admin$/);
-
-    await use(page);
-
-    await context.close();
-  },
-});
 
 async function submitTimeOff(page: Page, slot: PickedSlot, timezone: string): Promise<void> {
   await page.goto('/admin');
@@ -85,16 +73,8 @@ test('time off over an appointment is refused, and a hard-cancel frees the slot'
   await expect(conflicts.getByText(/^Appointment: /)).toBeVisible();
   await expect(timeOffItem(adminPage, booked)).toHaveCount(0);
 
-  const cancel = adminPage.getByRole('button', {
-    name: new RegExp(`^Cancel ${details.fullName}’s appointment on `),
-  });
-  await cancel.click();
-  await adminPage
-    .getByRole('dialog', { name: 'Cancel this appointment?' })
-    .getByRole('button', { name: 'Cancel appointment' })
-    .click();
-  await expect(adminPage.getByRole('status').filter({ hasText: /^Cancelled / })).toBeVisible();
-  await expect(cancel).toHaveCount(0);
+  await hardCancel(adminPage, details.fullName);
+  await expect(cancelButton(adminPage, details.fullName)).toHaveCount(0);
 
   await openWeek(patient, 1);
   await expect(patient.getByRole('button', { name: booked.label, exact: true })).toBeVisible();
