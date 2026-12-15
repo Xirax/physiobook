@@ -3,6 +3,7 @@ import {
   errorCodes,
   TIME_OFF_NOTE_MAX_LENGTH,
   timeOffConflictResponseSchema,
+  timeOffListResponseSchema,
   timeOffSchema,
 } from '@physiobook/shared';
 import { eq } from 'drizzle-orm';
@@ -118,6 +119,49 @@ describe('/time-off', () => {
     );
     return rows[0]!.count;
   };
+
+  describe('GET /time-off', () => {
+    const list = (token?: string): Promise<LightMyRequestResponse> =>
+      app.inject({
+        method: 'GET',
+        url: '/time-off',
+        ...(token === undefined ? {} : { headers: { authorization: `Bearer ${token}` } }),
+      });
+
+    it('Lists the booked time-off for admin with 200', async () => {
+      const booked = (
+        await post({ start: at('09:00'), end: at('11:00'), note: 'Dentist' }, adminToken)
+      ).json();
+
+      const response = await list(adminToken);
+
+      expect(response.statusCode).toBe(200);
+      expect(timeOffListResponseSchema.safeParse(response.json()).success).toBe(true);
+      expect(response.json()).toEqual([booked]);
+    });
+
+    it('Drops a time-off once it is removed', async () => {
+      const { id } = (await post({ start: at('09:00'), end: at('11:00') }, adminToken)).json();
+      await app.inject({
+        method: 'DELETE',
+        url: `/time-off/${id}`,
+        headers: { authorization: `Bearer ${adminToken}` },
+      });
+
+      expect((await list(adminToken)).json()).toEqual([]);
+    });
+
+    it('Refuses a non-admin caller with 403', async () => {
+      const response = await list(userToken);
+
+      expect(response.statusCode).toBe(403);
+      expect(response.json().code).toBe(errorCodes.FORBIDDEN);
+    });
+
+    it('Refuses an unauthenticated caller with 401', async () => {
+      expect((await list()).statusCode).toBe(401);
+    });
+  });
 
   describe('POST /time-off', () => {
     it('Books a free range for admin with 201 and the stored block', async () => {

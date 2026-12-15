@@ -38,6 +38,9 @@ export const timeOffSchema = z.strictObject({
   note: z.string().nullable(),
 });
 
+/** Active time-off that has not ended yet, earliest first: exactly what DELETE can still cancel. */
+export const timeOffListResponseSchema = z.array(timeOffSchema);
+
 export const blockConflictSchema = z.strictObject({
   id: z.uuid(),
   kind: z.enum(['appointment', 'time_off']),
