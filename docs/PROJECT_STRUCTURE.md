@@ -142,9 +142,11 @@ backend/
 │   │   │   ├── auth.logout.test.ts   # POST /auth/logout (incl. the instant-kill proof)
 │   │   │   └── auth.service.test.ts  # refreshSession / revokeSession, and register's DB failures
 │   │   ├── appointments/
-│   │   │   ├── appointments.routes.ts       # POST /appointments, DELETE /appointments/:id (user) · GET /admin/appointments, POST /admin/appointments/:id/cancel (admin)
+│   │   │   ├── appointments.routes.ts       # GET /appointments/me, POST /appointments, DELETE /appointments/:id (user) · GET /admin/appointments, POST /admin/appointments/:id/cancel (admin)
 │   │   │   ├── admin-appointments.service.ts # admin list: appointments ⋈ blocks ⋈ users, practitioner-scoped; no range → start > now, range → practice-tz days; status filter; ordered by start
 │   │   │   ├── admin-appointments.service.test.ts # Testcontainers: across patients, upcoming boundary, status filters, tz day bounds, ordering, other practitioner
+│   │   │   ├── my-appointments.service.ts    # patient list: the caller's appointments ⋈ blocks, every status; upcoming (start > now, soonest-first) with can_cancel / cancellable_until = start − cutoff, past (most-recent-first, capped by limit)
+│   │   │   ├── my-appointments.service.test.ts # Testcontainers: own only, in-progress → past, ordering, statuses, cutoff boundary, settings-driven cutoff, limit
 │   │   │   ├── appointments.service.ts      # book: isSlotBookable → 422, then block (ON CONFLICT DO NOTHING) + appointment in one transaction; no row → 409 SLOT_TAKEN; send-reminder enqueued in the same transaction at start − reminder_lead_hours (skipped inside the window) · cancel: one conditional UPDATE, miss → 404/403/409/422 · admin hard-cancel: conditional UPDATE + send-cancellation enqueue in one transaction, miss → 404/409/422
 │   │   │   ├── appointments.service.test.ts # Testcontainers: taken / time-off / cancelled / other practitioner, 422 cases, rollback; cancel cutoff boundary, ownership, statuses, race
 │   │   │   ├── appointments.reminder.test.ts # Testcontainers + pg-boss: startAfter = start − lead, none inside the window, lead change does not reschedule, losing/failed booking leaves no job
@@ -153,7 +155,8 @@ backend/
 │   │   │   ├── appointments.test.ts         # inject(): 201/409/422/400/401/403/429, spoofed user_id → 400, slot leaves GET /slots, reminder job queued
 │   │   │   ├── appointments.cancel.test.ts  # inject() DELETE: 200 (slot back in GET /slots, re-bookable)/422/403/404/409/400/401, admin → 403
 │   │   │   ├── appointments.admin-cancel.test.ts # inject() admin cancel: 200 + job queued, slot back in GET /slots, 403/401/422/409/404/400
-│   │   │   └── appointments.admin-list.test.ts # inject() admin list: default upcoming active, range/status filters, ordering, 400 cases, 403/401
+│   │   │   ├── appointments.admin-list.test.ts # inject() admin list: default upcoming active, range/status filters, ordering, 400 cases, 403/401
+│   │   │   └── appointments.my-list.test.ts # inject() GET /appointments/me: grouping/ordering, others excluded, limit, can_cancel agrees with DELETE, 400 cases, admin → 403, 401
 │   │   ├── availability/     # admin business hours + time off
 │   │   │   ├── business-hours.routes.ts   # GET (any auth) / PUT (admin) /business-hours
 │   │   │   ├── business-hours.service.ts  # whole-week replace: lock → delete → insert, one transaction
@@ -324,6 +327,7 @@ shared/
 │   │   ├── appointment.ts    # book request { start } (strict: no user_id), appointment { id, start, end, status }
 │   │   ├── business-hours.ts # weekly windows: HH:MM, close > open, no same-day overlap
 │   │   ├── auth.ts           # register/login payloads (register: password min 8 / max 72 bytes for bcrypt)
+│   │   ├── my-appointments.ts # GET /appointments/me: ?limit (1–100, default 20, past only); { upcoming: appointment + can_cancel/cancellable_until, past }
 │   │   └── error.ts          # the one error body: { code, message, details? } + the closed code list
 │   ├── types/                # types inferred from the schemas
 │   └── index.ts
