@@ -153,6 +153,45 @@ describe('The appointments panel', () => {
 
     expect(await screen.findByRole('heading', { name: 'Upcoming' })).toBeVisible();
   });
+
+  it('Keeps the earlier list under a retry banner when a refetch fails', async () => {
+    let failing = false;
+    const stand = panel();
+
+    renderAppAt('/my-appointments', {
+      session: testUser,
+      answer: (path, options) => {
+        if (path === MY_APPOINTMENTS_PATH && failing) {
+          throw new ApiError(500, { code: errorCodes.INTERNAL_ERROR, message: 'boom' });
+        }
+
+        return stand.answer(path, options);
+      },
+    });
+
+    await userEvent.click(await cancelButton(/Cancel appointment on Thursday, 5 November/));
+    failing = true;
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel appointment' }));
+
+    expect(
+      await screen.findByText(
+        'The latest appointments could not be fetched. This is the list loaded earlier.',
+      ),
+    ).toBeVisible();
+    const upcoming = within(screen.getByRole('region', { name: 'Upcoming' }));
+    expect(upcoming.getByText('Thursday, 5 November 2026, 09:00–10:00')).toBeVisible();
+    expect(upcoming.queryByText('Cancelled')).toBeNull();
+
+    failing = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await upcoming.findByText('Cancelled')).toBeVisible();
+    expect(
+      screen.queryByText(
+        'The latest appointments could not be fetched. This is the list loaded earlier.',
+      ),
+    ).toBeNull();
+  });
 });
 
 describe('Cancelling an appointment', () => {
