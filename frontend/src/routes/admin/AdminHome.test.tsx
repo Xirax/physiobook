@@ -2,10 +2,11 @@ import { errorCodes } from '@physiobook/shared';
 import type { AdminAppointment, PracticeSettings } from '@physiobook/shared';
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SETTINGS_PATH } from '../../features/availability/availability-api';
 import { ADMIN_APPOINTMENTS_PATH, hardCancelPath } from '../../features/dashboard/appointments-api';
+import { WORKLOAD_PATH } from '../../features/dashboard/workload-api';
 import { ApiError } from '../../lib/api-client';
 import { renderAppAt, testAdmin, type AppStubOptions } from '../../../tests/render-app';
 
@@ -39,6 +40,9 @@ const past: AdminAppointment = {
 
 const practice: NonNullable<AppStubOptions['answer']> = (path) => {
   if (path === SETTINGS_PATH) return settings;
+  if (path.startsWith(WORKLOAD_PATH)) {
+    return [{ period: '2026-11-02', capacity: 8, booked: 3, open: 5 }];
+  }
   if (path.startsWith(ADMIN_APPOINTMENTS_PATH)) {
     return path.includes('from=') ? [past] : [upcoming];
   }
@@ -190,5 +194,74 @@ describe('Hard-cancelling from the dashboard', () => {
       'That appointment was already cancelled. The list is up to date again.',
     );
     expect(await appointments().findByText('No appointments match these filters.')).toBeVisible();
+  });
+});
+
+describe('The admin dashboard workload', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-04T10:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const workload = () => within(screen.getByRole('region', { name: 'Workload' }));
+
+  const workloadRequests = (api: Awaited<ReturnType<typeof openDashboard>>['api']) =>
+    vi
+      .mocked(api.request)
+      .mock.calls.map(([path]) => path)
+      .filter((path) => path.startsWith(WORKLOAD_PATH));
+
+  it('Charts the next 14 days by day', async () => {
+    const { api } = await openDashboard();
+
+    expect(await workload().findByRole('list', { name: 'Legend' })).toBeVisible();
+    expect(
+      workload().getByText('4 November – 17 November 2026. Counts are one-hour slots.'),
+    ).toBeVisible();
+    expect(workloadRequests(api)).toEqual([
+      `${WORKLOAD_PATH}?from=2026-11-04&to=2026-11-17&granularity=day`,
+    ]);
+  });
+
+  it('Switches to whole ISO weeks', async () => {
+    const { api } = await openDashboard();
+    await workload().findByRole('list', { name: 'Legend' });
+
+    await userEvent.click(workload().getByRole('radio', { name: 'Week' }));
+
+    expect(await workload().findByRole('rowheader', { name: 'Week of 2 Nov' })).toBeInTheDocument();
+    expect(workloadRequests(api).at(-1)).toBe(
+      `${WORKLOAD_PATH}?from=2026-11-02&to=2027-01-24&granularity=week`,
+    );
+  });
+
+  it('Refetches after a hard-cancel, since the booked counts changed', async () => {
+    const { api } = await openDashboard();
+    await workload().findByRole('list', { name: 'Legend' });
+
+    await userEvent.click(
+      await appointments().findByRole('button', { name: /^Cancel Grace Hopper’s appointment/ }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel appointment' }));
+
+    await vi.waitFor(() => {
+      expect(workloadRequests(api)).toHaveLength(2);
+    });
+  });
+
+  it('Offers a retry when the workload cannot be loaded', async () => {
+    await openDashboard((path, options) => {
+      if (path.startsWith(WORKLOAD_PATH)) throw new Error('offline');
+
+      return practice(path, options);
+    });
+
+    expect(await workload().findByRole('alert')).toHaveTextContent(
+      'The workload could not be loaded.',
+    );
   });
 });

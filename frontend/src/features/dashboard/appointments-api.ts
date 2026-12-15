@@ -3,6 +3,7 @@ import type { AdminAppointmentsQuery } from '@physiobook/shared';
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '../auth/useAuth';
+import { workloadKeys } from './workload-api';
 
 export const ADMIN_APPOINTMENTS_PATH = '/admin/appointments';
 
@@ -37,7 +38,7 @@ export function useAdminAppointments(query: AdminAppointmentsQuery | null) {
 
 export const hardCancelPath = (id: string) => `${ADMIN_APPOINTMENTS_PATH}/${id}/cancel`;
 
-/** Refetches the lists either way: a refusal (already cancelled, already started) means they were stale. */
+/** Refetches the lists and the workload either way: a refusal means they were stale. */
 export function useHardCancelAppointment() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -45,6 +46,10 @@ export function useHardCancelAppointment() {
   return useMutation({
     mutationFn: (id: string) =>
       api.request(hardCancelPath(id), { method: 'POST', schema: appointmentSchema }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: appointmentKeys.all }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: appointmentKeys.all }),
+        queryClient.invalidateQueries({ queryKey: workloadKeys.all }),
+      ]),
   });
 }
