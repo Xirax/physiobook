@@ -157,6 +157,7 @@ jobs:
           set -euo pipefail
           cp .env.example .env
           sed -i 's/^AUTH_RATE_LIMIT_MAX=.*/AUTH_RATE_LIMIT_MAX=1000/' .env
+          sed -i 's/^E2E_HOOKS=.*/E2E_HOOKS=true/' .env
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3

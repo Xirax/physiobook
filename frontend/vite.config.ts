@@ -30,6 +30,7 @@ const apiPaths = [
   '/time-off',
   '/admin/workload',
   '/admin/appointments',
+  '/e2e',
 ];
 
 export default defineConfig({

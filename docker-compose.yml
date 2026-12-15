@@ -100,6 +100,8 @@ services:
       # Per-user bucket for POST /appointments (E3.2), in the same window.
       BOOKING_RATE_LIMIT_MAX: ${BOOKING_RATE_LIMIT_MAX}
       TRUST_PROXY: ${TRUST_PROXY}
+      # Test-only /e2e/ routes (7.3); config/env.ts refuses them in production.
+      E2E_HOOKS: ${E2E_HOOKS}
     # Deliberately NOT published. The frontend container proxies /auth to this
     # service, and TRUST_PROXY=1 makes the API take the client address from the
     # X-Forwarded-For that proxy writes. A second, direct route in from the host
