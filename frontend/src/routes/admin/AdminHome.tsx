@@ -1,6 +1,7 @@
 import { usePracticeSettings } from '../../features/availability/availability-api';
 import { AppointmentsSection } from '../../features/dashboard/AppointmentsSection';
 import styles from '../../features/dashboard/Dashboard.module.scss';
+import { TimeOffSection } from '../../features/dashboard/TimeOffSection';
 import { WorkloadSection } from '../../features/dashboard/WorkloadSection';
 import { queryView } from '../../lib/query-view';
 import pageStyles from '../Page.module.scss';
@@ -11,6 +12,7 @@ const Dashboard = ({ timezone }: { timezone: string }) => (
     <div className={styles.sections}>
       <AppointmentsSection timezone={timezone} />
       <WorkloadSection timezone={timezone} />
+      <TimeOffSection timezone={timezone} />
     </div>
   </>
 );

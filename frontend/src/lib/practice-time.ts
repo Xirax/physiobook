@@ -101,3 +101,75 @@ export function groupSlotsByDay(slots: readonly Slot[], timezone: string): SlotD
 
   return [...days.values()];
 }
+
+const wallClockParts = (timezone: string) =>
+  new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+
+const offsetAt = (instant: number, timezone: string): number => {
+  const parts = wallClockParts(timezone).formatToParts(instant);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((candidate) => candidate.type === type)?.value);
+
+  return (
+    Date.UTC(
+      part('year'),
+      part('month') - 1,
+      part('day'),
+      part('hour'),
+      part('minute'),
+      part('second'),
+    ) - instant
+  );
+};
+
+const WALL_CLOCK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+/**
+ * A `datetime-local` value read on the practice's wall clock, as a UTC instant.
+ * The fall-back hour happens twice, and the earlier one is taken; the
+ * spring-forward hour never happens, so it answers `null`.
+ */
+export function practiceInstant(wallClock: string, timezone: string): string | null {
+  if (!WALL_CLOCK.test(wallClock)) return null;
+
+  const wall = Date.parse(`${wallClock}:00Z`);
+
+  if (Number.isNaN(wall)) return null;
+
+  const [earliest] = [MS_PER_DAY, -MS_PER_DAY]
+    .map((shift) => wall - offsetAt(wall + shift, timezone))
+    .filter((candidate) => candidate + offsetAt(candidate, timezone) === wall)
+    .sort((a, b) => a - b);
+
+  return earliest === undefined ? null : new Date(earliest).toISOString();
+}
+
+/** Like `slotLabel`, but a range that crosses midnight names both days. */
+export function rangeLabel(range: Slot, timezone: string): string {
+  if (
+    calendarDate(new Date(range.start), timezone) === calendarDate(new Date(range.end), timezone)
+  ) {
+    return slotLabel(range, timezone);
+  }
+
+  const dayAndTime = new Intl.DateTimeFormat(LOCALE, {
+    timeZone: timezone,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  return `${dayAndTime.format(new Date(range.start))} – ${dayAndTime.format(new Date(range.end))}`;
+}

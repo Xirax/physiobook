@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SETTINGS_PATH } from '../../features/availability/availability-api';
 import { ADMIN_APPOINTMENTS_PATH, hardCancelPath } from '../../features/dashboard/appointments-api';
+import { TIME_OFF_PATH } from '../../features/dashboard/time-off-api';
 import { WORKLOAD_PATH } from '../../features/dashboard/workload-api';
 import { ApiError } from '../../lib/api-client';
 import { renderAppAt, testAdmin, type AppStubOptions } from '../../../tests/render-app';
@@ -263,5 +264,97 @@ describe('The admin dashboard workload', () => {
     expect(await workload().findByRole('alert')).toHaveTextContent(
       'The workload could not be loaded.',
     );
+  });
+});
+
+describe('Booking time off from the dashboard', () => {
+  const timeOff = () => within(screen.getByRole('region', { name: 'Time off' }));
+
+  const fill = (start: string, end: string) => {
+    fireEvent.change(timeOff().getByLabelText('Starts'), { target: { value: start } });
+    fireEvent.change(timeOff().getByLabelText('Ends'), { target: { value: end } });
+  };
+
+  const booking =
+    (answer: (body: unknown) => unknown): NonNullable<AppStubOptions['answer']> =>
+    (path, options) =>
+      path === TIME_OFF_PATH && options?.method === 'POST'
+        ? answer(options.body)
+        : practice(path, options);
+
+  const timeOffPosts = (api: Awaited<ReturnType<typeof openDashboard>>['api']) =>
+    vi.mocked(api.request).mock.calls.filter(([path]) => path === TIME_OFF_PATH);
+
+  it('Books the range read on the practice clock, then clears the form', async () => {
+    const { api } = await openDashboard(
+      booking(() => ({
+        id: '2d9f9b2e-5c74-4e3f-8b65-8f3b2b8d1c32',
+        start: '2026-11-02T08:00:00.000Z',
+        end: '2026-11-02T11:30:00.000Z',
+        note: 'Dentist',
+      })),
+    );
+
+    fill('2026-11-02T09:00', '2026-11-02T12:30');
+    await userEvent.type(timeOff().getByLabelText(/^Note/), 'Dentist');
+    await userEvent.click(timeOff().getByRole('button', { name: 'Book time off' }));
+
+    expect(await timeOff().findByRole('status')).toHaveTextContent(
+      'Time off booked: Monday, 2 November 2026, 09:00–12:30.',
+    );
+    expect(vi.mocked(api.request)).toHaveBeenCalledWith(
+      TIME_OFF_PATH,
+      expect.objectContaining({
+        method: 'POST',
+        body: {
+          start: '2026-11-02T08:00:00.000Z',
+          end: '2026-11-02T11:30:00.000Z',
+          note: 'Dentist',
+        },
+      }),
+    );
+    expect(timeOff().getByLabelText('Starts')).toHaveValue('');
+  });
+
+  it('Lists what the range overlaps when the API refuses it', async () => {
+    await openDashboard(
+      booking(() => {
+        const body = {
+          code: errorCodes.TIME_OFF_CONFLICT,
+          message: 'Time off overlaps existing blocks',
+          conflicts: [
+            {
+              id: upcoming.id,
+              kind: 'appointment',
+              start: '2026-11-02T08:00:00.000Z',
+              end: '2026-11-02T09:00:00.000Z',
+            },
+          ],
+        };
+        throw new ApiError(409, body, body);
+      }),
+    );
+
+    fill('2026-11-02T09:00', '2026-11-02T12:30');
+    await userEvent.click(timeOff().getByRole('button', { name: 'Book time off' }));
+
+    const alert = await timeOff().findByRole('alert');
+    expect(alert).toHaveTextContent('That time overlaps what is listed below.');
+    expect(within(alert).getByRole('list', { name: 'Overlapping bookings' })).toHaveTextContent(
+      'Appointment: Monday, 2 November 2026, 09:00–10:00',
+    );
+    expect(timeOff().getByLabelText('Starts')).toHaveValue('2026-11-02T09:00');
+  });
+
+  it('Explains invalid times inline and sends nothing', async () => {
+    const { api } = await openDashboard(booking(() => ({})));
+
+    fill('2026-11-02T12:00', '2026-11-02T09:00');
+    await userEvent.click(timeOff().getByRole('button', { name: 'Book time off' }));
+
+    expect(timeOff().getByText('Time off must end after it starts')).toBeVisible();
+    expect(timeOff().getByLabelText('Ends')).toHaveAttribute('aria-invalid', 'true');
+    expect(timeOff().getByLabelText('Ends')).toHaveFocus();
+    expect(timeOffPosts(api)).toEqual([]);
   });
 });

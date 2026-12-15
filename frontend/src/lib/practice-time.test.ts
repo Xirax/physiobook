@@ -6,6 +6,8 @@ import {
   dateRangeLabel,
   dayRange,
   groupSlotsByDay,
+  practiceInstant,
+  rangeLabel,
   slotLabel,
 } from './practice-time';
 
@@ -109,5 +111,48 @@ describe('groupSlotsByDay', () => {
 
   it('Has nothing to show for no slots', () => {
     expect(groupSlotsByDay([], 'UTC')).toEqual([]);
+  });
+});
+
+describe('practiceInstant', () => {
+  it('Reads a winter wall-clock time at UTC+1', () => {
+    expect(practiceInstant('2026-11-02T09:00', 'Europe/Warsaw')).toBe('2026-11-02T08:00:00.000Z');
+  });
+
+  it('Reads a summer wall-clock time at UTC+2', () => {
+    expect(practiceInstant('2026-07-01T09:00', 'Europe/Warsaw')).toBe('2026-07-01T07:00:00.000Z');
+  });
+
+  it('Answers null for a time the spring-forward skips', () => {
+    expect(practiceInstant('2026-03-29T02:30', 'Europe/Warsaw')).toBeNull();
+  });
+
+  it('Takes the earlier of the two fall-back times', () => {
+    expect(practiceInstant('2026-10-25T02:30', 'Europe/Warsaw')).toBe('2026-10-25T00:30:00.000Z');
+  });
+
+  it('Answers null for anything that is not a wall-clock time', () => {
+    expect(practiceInstant('', 'Europe/Warsaw')).toBeNull();
+    expect(practiceInstant('2026-11-02 09:00', 'Europe/Warsaw')).toBeNull();
+  });
+});
+
+describe('rangeLabel', () => {
+  it('Names one day for a range within it', () => {
+    expect(
+      rangeLabel(
+        { start: '2026-11-02T08:00:00.000Z', end: '2026-11-02T11:30:00.000Z' },
+        'Europe/Warsaw',
+      ),
+    ).toBe('Monday, 2 November 2026, 09:00–12:30');
+  });
+
+  it('Names both days for a range that crosses midnight', () => {
+    expect(
+      rangeLabel(
+        { start: '2026-11-02T08:00:00.000Z', end: '2026-11-04T16:00:00.000Z' },
+        'Europe/Warsaw',
+      ),
+    ).toBe('Monday, 2 November 2026 at 09:00 – Wednesday, 4 November 2026 at 17:00');
   });
 });
