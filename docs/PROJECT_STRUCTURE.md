@@ -70,17 +70,19 @@ frontend/
 │   ├── routes/               # route-level views
 │   │   ├── BookAppointment.tsx  # /book — patient slot picker + confirm + outcome (E3.5)
 │   │   ├── my-appointments/  # /my-appointments — user panel + nearest-appointment countdown
-│   │   └── admin/            # dashboard, availability, all appointments
-│   ├── components/           # reusable presentational components
+│   │   └── admin/            # AdminHome (/admin: dashboard, E5.4) · AdminAvailability (/admin/availability, E2.4)
+│   ├── components/           # reusable presentational components (TextField, ConfirmDialog: modal focus trap + Escape)
 │   ├── features/             # feature-scoped logic (hooks, state, api calls)
 │   │   ├── auth/             # AuthProvider/useAuth, in-memory access token, silent refresh
 │   │   ├── availability/     # hours editor, settings form, slot preview + their TanStack Query hooks
 │   │   ├── booking/          # SlotPicker, ConfirmBookingDialog, optimistic useBookAppointment, week/horizon + error copy
+│   │   ├── dashboard/        # admin dashboard (E5.4): appointments list + filters + hard-cancel, workload chart (Recharts), time-off form + list
 │   │   └── notifications/
 │   ├── lib/
-│   │   ├── api-client.ts     # typed fetch layer; attaches Bearer, single-flight 401→refresh→retry
+│   │   ├── api-client.ts     # typed fetch layer; attaches Bearer, single-flight 401→refresh→retry; ApiError keeps the whole body (a 409's conflicts)
 │   │   ├── query-client.ts   # TanStack Query defaults (no retry on a 4xx)
-│   │   ├── practice-time.ts  # practice-tz calendar dates, day/slot labels (en-GB, pinned)
+│   │   ├── practice-time.ts  # practice-tz calendar dates, day/slot/range labels (en-GB, pinned); wall clock → UTC (DST gap = null, overlap = earlier)
+│   │   ├── query-view.ts     # a query as pending / error / success / stale, for views that keep data through a failed refetch
 │   │   ├── useUnsavedChangesGuard.ts  # beforeunload prompt while a form is dirty
 │   │   └── auth.ts           # in-memory token + session rehydration on load
 │   ├── styles/               # global.scss + _tokens.scss; components use *.module.scss
@@ -102,6 +104,7 @@ frontend/
   - **The paths are proxied unrewritten** — `/auth` stays `/auth`, it does not become `/api/auth`. The refresh cookie is scoped `path=/auth` (§4), so the browser sends it back only to a URL that still begins with that. A prefix would put the cookie's path and the client's URL in two files that have to agree, and the failure mode when they stop agreeing is a cookie that is silently never sent — indistinguishable, from the frontend, from a user who is simply logged out.
   - **The path list lives twice, in `vite.config.ts` and `nginx.conf`, and must be changed together.** A feature prefix added to one and not the other is a 404 in exactly one environment. There is no third place to put it: one is a Node config, the other is nginx's own syntax.
   - **No SPA route may begin with an API prefix (E3.5).** Vite matches its entries as prefixes, so a page under one would be proxied to the backend on reload. That is why the patient's panel is `/my-appointments`: `/appointments` is the API (`POST /appointments`, `DELETE /appointments/:id`, `GET /appointments/me`). It was missing from both lists until E3.5 — a booking would have died at the dev server, a gap only E7's Playwright can catch for good. The admin endpoints under `/admin/…` will need anchored entries for the same reason (flagged on 5.4).
+  - **The admin API shares the `/admin` prefix with the SPA's admin pages (E5.4)**, so `/admin` itself is never a proxy entry. Vite proxies the exact API prefixes `/admin/workload` and `/admin/appointments`, which no SPA route begins with; nginx matches them with one anchored regex. A new admin page must not start with either.
   - **The api-client therefore uses relative URLs and no `credentials` mode**, and there is no `VITE_API_URL`. The browser never learns the backend's address, so nothing in the bundle has to be configured per environment. The dev server's upstream is `BACKEND_ORIGIN` — read by `vite.config.ts` in Node, deliberately without a `VITE_` prefix so it cannot reach the bundle.
   - **It also puts a reverse proxy in front of the rate limiter, which `TRUST_PROXY` has to be told about** in any deployment that routes real users this way — see §10 and the note in `.env.example`. The default stays `false`, correct for the directly-published dev stack, rather than being changed to suit an environment this repo does not yet have.
 - **Server state goes through TanStack Query (E2.4).** Feature hooks wrap `api-client` calls in queries and mutations; a mutation invalidates what it changed (a business-hours or settings save stales every cached `/slots` range) rather than editing the cache by hand. The whole cache is cleared when the session ends, so one sign-in never shows another's data.
