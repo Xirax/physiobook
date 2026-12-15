@@ -222,3 +222,29 @@
     opacity: 0.6;
   }
 }
+
+.subheading {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.timeOffList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    gap: var(--space-4);
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--colour-border);
+  }
+
+  p {
+    margin: var(--space-1) 0 0;
+  }
+}

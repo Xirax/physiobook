@@ -41,6 +41,7 @@ const past: AdminAppointment = {
 
 const practice: NonNullable<AppStubOptions['answer']> = (path) => {
   if (path === SETTINGS_PATH) return settings;
+  if (path === TIME_OFF_PATH) return [];
   if (path.startsWith(WORKLOAD_PATH)) {
     return [{ period: '2026-11-02', capacity: 8, booked: 3, open: 5 }];
   }
@@ -283,7 +284,9 @@ describe('Booking time off from the dashboard', () => {
         : practice(path, options);
 
   const timeOffPosts = (api: Awaited<ReturnType<typeof openDashboard>>['api']) =>
-    vi.mocked(api.request).mock.calls.filter(([path]) => path === TIME_OFF_PATH);
+    vi
+      .mocked(api.request)
+      .mock.calls.filter(([path, options]) => path === TIME_OFF_PATH && options?.method === 'POST');
 
   it('Books the range read on the practice clock, then clears the form', async () => {
     const { api } = await openDashboard(
@@ -356,5 +359,90 @@ describe('Booking time off from the dashboard', () => {
     expect(timeOff().getByLabelText('Ends')).toHaveAttribute('aria-invalid', 'true');
     expect(timeOff().getByLabelText('Ends')).toHaveFocus();
     expect(timeOffPosts(api)).toEqual([]);
+  });
+});
+
+describe('Removing time off from the dashboard', () => {
+  const dentist = {
+    id: '2d9f9b2e-5c74-4e3f-8b65-8f3b2b8d1c32',
+    start: '2026-11-02T08:00:00.000Z',
+    end: '2026-11-02T11:30:00.000Z',
+    note: 'Dentist',
+  };
+  const removeButton = 'Remove time off on Monday, 2 November 2026, 09:00–12:30';
+
+  const timeOff = () => within(screen.getByRole('region', { name: 'Time off' }));
+
+  const practiceRemoving = (remove: () => unknown): NonNullable<AppStubOptions['answer']> => {
+    let removed = false;
+
+    return (path, options) => {
+      if (path === `${TIME_OFF_PATH}/${dentist.id}`) {
+        removed = true;
+
+        return remove();
+      }
+      if (path === TIME_OFF_PATH) return removed ? [] : [dentist];
+
+      return practice(path, options);
+    };
+  };
+
+  it('Lists upcoming time off with its note', async () => {
+    await openDashboard(practiceRemoving(() => null));
+
+    expect(await timeOff().findByRole('button', { name: removeButton })).toBeVisible();
+    expect(timeOff().getByText('Dentist')).toBeVisible();
+  });
+
+  it('Removes it, says the hours are bookable again and refreshes the list', async () => {
+    const { api } = await openDashboard(practiceRemoving(() => null));
+
+    await userEvent.click(await timeOff().findByRole('button', { name: removeButton }));
+
+    expect(await timeOff().findByRole('status')).toHaveTextContent(
+      'Time off removed: Monday, 2 November 2026, 09:00–12:30. Those hours are bookable again.',
+    );
+    expect(await timeOff().findByText('No upcoming time off.')).toBeVisible();
+    expect(api.request).toHaveBeenCalledWith(
+      `${TIME_OFF_PATH}/${dentist.id}`,
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+  });
+
+  it('Explains a refusal and refreshes the list', async () => {
+    await openDashboard(
+      practiceRemoving(() => {
+        throw new ApiError(409, { code: errorCodes.ALREADY_CANCELLED, message: 'Cancelled' });
+      }),
+    );
+
+    await userEvent.click(await timeOff().findByRole('button', { name: removeButton }));
+
+    expect(await timeOff().findByRole('alert')).toHaveTextContent(
+      'That time off was already removed. The list is up to date again.',
+    );
+    expect(await timeOff().findByText('No upcoming time off.')).toBeVisible();
+  });
+
+  it('Shows newly booked time off in the list', async () => {
+    let booked = false;
+    await openDashboard((path, options) => {
+      if (path === TIME_OFF_PATH && options?.method === 'POST') {
+        booked = true;
+
+        return dentist;
+      }
+      if (path === TIME_OFF_PATH) return booked ? [dentist] : [];
+
+      return practice(path, options);
+    });
+    expect(await timeOff().findByText('No upcoming time off.')).toBeVisible();
+
+    fireEvent.change(timeOff().getByLabelText('Starts'), { target: { value: '2026-11-02T09:00' } });
+    fireEvent.change(timeOff().getByLabelText('Ends'), { target: { value: '2026-11-02T12:30' } });
+    await userEvent.click(timeOff().getByRole('button', { name: 'Book time off' }));
+
+    expect(await timeOff().findByRole('button', { name: removeButton })).toBeVisible();
   });
 });

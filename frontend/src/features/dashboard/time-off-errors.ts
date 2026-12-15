@@ -24,3 +24,21 @@ export function conflictsOf(error: unknown): BlockConflict[] {
 
   return timeOffConflictResponseSchema.safeParse(error.body).data?.conflicts ?? [];
 }
+
+const REMOVE_BY_CODE: Record<string, string> = {
+  [errorCodes.ALREADY_CANCELLED]:
+    'That time off was already removed. The list is up to date again.',
+  [errorCodes.TIME_OFF_IN_PAST]: 'That time off is already over, so it can no longer be removed.',
+  [errorCodes.NOT_FOUND]: 'That time off no longer exists. The list is up to date again.',
+};
+
+export function describeRemoveTimeOffError(error: unknown): string {
+  if (!(error instanceof ApiError)) {
+    return 'We could not reach the server. Nothing was removed — try again.';
+  }
+
+  return (
+    REMOVE_BY_CODE[error.code] ??
+    'Something went wrong on our end. Nothing was removed — try again.'
+  );
+}
