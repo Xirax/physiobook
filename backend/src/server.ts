@@ -1,12 +1,14 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 
+import { createBoss, createJobFastForward } from './jobs/boss.js';
 import { appointmentsRoutes } from './modules/appointments/appointments.routes.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { businessHoursRoutes } from './modules/availability/business-hours.routes.js';
 import { slotsRoutes } from './modules/availability/slots.routes.js';
 import { timeOffRoutes } from './modules/availability/time-off.routes.js';
 import { dashboardRoutes } from './modules/dashboard/dashboard.routes.js';
+import { e2eRoutes } from './modules/e2e/e2e.routes.js';
 import { settingsRoutes } from './modules/settings/settings.routes.js';
 import authPlugin from './plugins/auth.js';
 import cookiePlugin from './plugins/cookie.js';
@@ -32,6 +34,7 @@ export interface BuildServerOptions {
   secureCookies: boolean;
   rateLimit: RateLimitOptions;
   trustProxy: boolean | number | string[];
+  e2eHooks?: boolean;
 
   now?: () => Date;
 }
@@ -49,7 +52,14 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     connectionString: options.databaseUrl,
     ...(options.databasePoolMax === undefined ? {} : { poolMax: options.databasePoolMax }),
   });
-  await app.register(jobsPlugin, { connectionString: options.databaseUrl });
+  const boss = createBoss({
+    connectionString: options.databaseUrl,
+    role: 'api',
+    onError: (error) => {
+      app.log.error(error, 'pg-boss error');
+    },
+  });
+  await app.register(jobsPlugin, { boss });
   await app.register(cookiePlugin, { secure: options.secureCookies });
   await app.register(rateLimitPlugin, options.rateLimit);
   await app.register(authPlugin, {
@@ -76,6 +86,10 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     bookingRateLimitMax: options.rateLimit.bookingMax,
     ...(options.now === undefined ? {} : { now: options.now }),
   });
+
+  if (options.e2eHooks === true) {
+    await app.register(e2eRoutes, { fastForward: createJobFastForward(boss) });
+  }
 
   return app;
 }

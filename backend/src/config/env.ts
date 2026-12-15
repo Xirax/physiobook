@@ -84,6 +84,11 @@ const blankToUndefined = (source: unknown): unknown => {
   );
 };
 
+const booleanFlagSchema = z
+  .enum(['true', 'false'])
+  .default('false')
+  .transform((value) => value === 'true');
+
 export const envSchema = z.preprocess(
   blankToUndefined,
   z
@@ -116,6 +121,7 @@ export const envSchema = z.preprocess(
       TRUST_PROXY: trustProxySchema,
       BACKEND_PORT: z.coerce.number().int().positive().max(65_535).default(3000),
       BACKEND_HOST: z.string().min(1).default('0.0.0.0'),
+      E2E_HOOKS: booleanFlagSchema,
     })
     .superRefine((env, ctx) => {
       if (env.NODE_ENV === 'production' && env.JWT_SECRET === DEVELOPMENT_JWT_SECRET) {
@@ -127,15 +133,18 @@ export const envSchema = z.preprocess(
             "node -e \"console.log(require('node:crypto').randomBytes(48).toString('base64url'))\"",
         });
       }
+
+      if (env.NODE_ENV === 'production' && env.E2E_HOOKS) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['E2E_HOOKS'],
+          message: 'must stay off in production: it lets anyone fire queued jobs early.',
+        });
+      }
     }),
 );
 
 export type Env = z.infer<typeof envSchema>;
-
-const booleanFlagSchema = z
-  .enum(['true', 'false'])
-  .default('false')
-  .transform((value) => value === 'true');
 
 /**
  * The worker is its own process and needs none of the API's secrets: asking it

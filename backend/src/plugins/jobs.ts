@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import fp from 'fastify-plugin';
+import type { PgBoss } from 'pg-boss';
 
-import { createBoss, createJobQueue, type JobQueue, startBoss } from '../jobs/boss.js';
+import { createJobQueue, type JobQueue, startBoss } from '../jobs/boss.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -10,22 +11,11 @@ declare module 'fastify' {
 }
 
 export interface JobsPluginOptions {
-  connectionString: string;
+  boss: PgBoss;
 }
 
-async function jobsPlugin(
-  app: FastifyInstance,
-  { connectionString }: JobsPluginOptions,
-): Promise<void> {
-  const boss = await startBoss(
-    createBoss({
-      connectionString,
-      role: 'api',
-      onError: (error) => {
-        app.log.error(error, 'pg-boss error');
-      },
-    }),
-  );
+async function jobsPlugin(app: FastifyInstance, { boss }: JobsPluginOptions): Promise<void> {
+  await startBoss(boss);
 
   app.decorate('jobs', createJobQueue(boss));
 
