@@ -51,13 +51,18 @@ function parseArgs(argv) {
     else if (a === '--json') opts.json = true;
     else if (a === '--allow-migrations') opts.allowMigrations = true;
     else if (a === '--csv') opts.csv = resolve(argv[++i]);
-    else if (a === '--mark-migration') opts.markMigration = String(argv[++i] ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+    else if (a === '--mark-migration')
+      opts.markMigration = String(argv[++i] ?? '')
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean);
     else if (a === '--help' || a === '-h') {
       console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0]);
       process.exit(0);
     } else fail(`Nieznany argument: ${a} (zobacz --help)`);
   }
-  if (!Number.isInteger(opts.agents) || opts.agents < 1) fail('--agents musi byc liczba calkowita >= 1');
+  if (!Number.isInteger(opts.agents) || opts.agents < 1)
+    fail('--agents musi byc liczba calkowita >= 1');
   return opts;
 }
 
@@ -78,13 +83,19 @@ function parseCsv(text) {
     const c = text[i];
     if (quoted) {
       if (c === '"') {
-        if (text[i + 1] === '"') { field += '"'; i++; } else quoted = false;
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else quoted = false;
       } else field += c;
     } else if (c === '"') quoted = true;
-    else if (c === ',') { row.push(field); field = ''; }
-    else if (c === '\n' || c === '\r') {
+    else if (c === ',') {
+      row.push(field);
+      field = '';
+    } else if (c === '\n' || c === '\r') {
       if (c === '\r' && text[i + 1] === '\n') i++;
-      row.push(field); field = '';
+      row.push(field);
+      field = '';
       if (row.some((f) => f !== '')) rows.push(row);
       row = [];
     } else field += c;
@@ -98,14 +109,20 @@ function parseCsv(text) {
 // --- Model backlogu --------------------------------------------------------------
 
 // "migration"/"table" albo definicja tabeli w stylu `nazwa_tabeli(kolumna ... pk|UNIQUE|FK`.
-const MIGRATION_RE = /\bmigrations?\b|\btables?\b|\b[a-z]+_[a-z_]+\s*\([a-z_]+[^)]*\b(pk|UNIQUE|FK)\b/i;
+const MIGRATION_RE =
+  /\bmigrations?\b|\btables?\b|\b[a-z]+_[a-z_]+\s*\([a-z_]+[^)]*\b(pk|UNIQUE|FK)\b/i;
 
 function loadBacklog(file, markMigration = []) {
   let text;
-  try { text = readFileSync(file, 'utf8'); } catch { fail(`Nie moge odczytac ${file}`); }
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch {
+    fail(`Nie moge odczytac ${file}`);
+  }
   const rows = parseCsv(text);
   const required = ['ID', 'Title', 'Depends On', 'Status'];
-  for (const col of required) if (!(col in (rows[0] ?? {}))) fail(`Brak kolumny "${col}" w ${file}`);
+  for (const col of required)
+    if (!(col in (rows[0] ?? {}))) fail(`Brak kolumny "${col}" w ${file}`);
 
   const stories = rows.map((r, order) => ({
     id: r['ID'],
@@ -120,15 +137,21 @@ function loadBacklog(file, markMigration = []) {
       .split(/[,;]/)
       .map((d) => d.trim())
       .filter((d) => d && !/^[—–-]+$/.test(d)),
-    migration: markMigration.includes(r['ID']) || r['Area'] === 'BE' && r['Type'] !== 'Test' && MIGRATION_RE.test(`${r['Title']} ${r['Description'] ?? ''}`),
+    migration:
+      markMigration.includes(r['ID']) ||
+      (r['Area'] === 'BE' &&
+        r['Type'] !== 'Test' &&
+        MIGRATION_RE.test(`${r['Title']} ${r['Description'] ?? ''}`)),
     order,
   }));
 
   const byId = new Map(stories.map((s) => [s.id, s]));
   const warnings = [];
   for (const s of stories) {
-    for (const d of s.deps) if (!byId.has(d)) warnings.push(`${s.id} zalezy od nieistniejacego ${d}`);
-    if (!['To Do', 'In Progress', 'Done', 'Blocked'].includes(s.status)) warnings.push(`${s.id} ma nieznany status "${s.status}"`);
+    for (const d of s.deps)
+      if (!byId.has(d)) warnings.push(`${s.id} zalezy od nieistniejacego ${d}`);
+    if (!['To Do', 'In Progress', 'Done', 'Blocked'].includes(s.status))
+      warnings.push(`${s.id} ma nieznany status "${s.status}"`);
   }
   detectCycles(stories, byId);
   return { stories, byId, warnings };
@@ -177,7 +200,10 @@ function pickBatch(ready, slots, busyMigration, allowMigrations) {
   const deferred = [];
   let migrationTaken = busyMigration;
   for (const s of ready) {
-    if (batch.length >= slots) { deferred.push({ story: s, reason: 'brak wolnego agenta' }); continue; }
+    if (batch.length >= slots) {
+      deferred.push({ story: s, reason: 'brak wolnego agenta' });
+      continue;
+    }
     if (s.migration && migrationTaken && !allowMigrations) {
       deferred.push({ story: s, reason: 'druga migracja DB w tej rundzie' });
       continue;
@@ -195,11 +221,18 @@ function snapshot(backlog, opts) {
   const blocked = stories.filter((s) => s.status === 'Blocked');
   const ready = stories.filter((s) => isReady(s, done));
   const slots = Math.max(0, opts.agents - inProgress.length);
-  const { batch, deferred } = pickBatch(ready, slots, inProgress.some((s) => s.migration), opts.allowMigrations);
+  const { batch, deferred } = pickBatch(
+    ready,
+    slots,
+    inProgress.some((s) => s.migration),
+    opts.allowMigrations,
+  );
 
   // Co odblokuje sie po zamknieciu tej paczki (i story In Progress).
   const doneAfter = new Set([...done, ...batch.map((s) => s.id), ...inProgress.map((s) => s.id)]);
-  const unlocked = stories.filter((s) => s.status === 'To Do' && !done.has(s.id) && !ready.includes(s) && isReady(s, doneAfter));
+  const unlocked = stories.filter(
+    (s) => s.status === 'To Do' && !done.has(s.id) && !ready.includes(s) && isReady(s, doneAfter),
+  );
 
   return { done, inProgress, blocked, ready, slots, batch, deferred, unlocked };
 }
@@ -215,13 +248,21 @@ function fullPlan(backlog, opts) {
   while (remaining.size || carry.length) {
     const ready = stories.filter((s) => remaining.has(s.id) && s.deps.every((d) => done.has(d)));
     const slots = Math.max(0, opts.agents - carry.length);
-    const { batch } = pickBatch(ready, slots, carry.some((s) => s.migration), opts.allowMigrations);
+    const { batch } = pickBatch(
+      ready,
+      slots,
+      carry.some((s) => s.migration),
+      opts.allowMigrations,
+    );
     if (!batch.length && !carry.length) {
       rounds.push({ stuck: [...remaining] });
       break;
     }
     rounds.push({ inProgress: carry, batch });
-    for (const s of [...carry, ...batch]) { done.add(s.id); remaining.delete(s.id); }
+    for (const s of [...carry, ...batch]) {
+      done.add(s.id);
+      remaining.delete(s.id);
+    }
     carry = [];
   }
   return rounds;
@@ -231,7 +272,10 @@ function fullPlan(backlog, opts) {
 
 function localBranches() {
   try {
-    return execFileSync('git', ['-C', repoRoot, 'branch', '--list', '--format=%(refname:short)'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+    return execFileSync('git', ['-C', repoRoot, 'branch', '--list', '--format=%(refname:short)'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
       .split(/\r?\n/)
       .filter(Boolean);
   } catch {
@@ -241,12 +285,15 @@ function localBranches() {
 
 function slugify(title) {
   return title
-    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/\(.*?\)/g, ' ')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .split('-').slice(0, 5).join('-');
+    .split('-')
+    .slice(0, 5)
+    .join('-');
 }
 
 function worktreeHint(s, branches) {
@@ -254,16 +301,24 @@ function worktreeHint(s, branches) {
   const re = new RegExp(`^(feat|fix|chore|refactor|test|docs)/${esc}-([a-z0-9-]+)$`);
   for (const b of branches) {
     const m = b.match(re);
-    if (m) return { branch: b, cmd: `.\\scripts\\worktree.ps1 new -Story ${s.id} -Name ${m[2]} -Type ${m[1]}` };
+    if (m)
+      return {
+        branch: b,
+        cmd: `.\\scripts\\worktree.ps1 new -Story ${s.id} -Name ${m[2]} -Type ${m[1]}`,
+      };
   }
   const type = s.type === 'Infra' ? 'chore' : s.type === 'Test' ? 'test' : 'feat';
   const typeArg = type === 'feat' ? '' : ` -Type ${type}`;
-  return { branch: null, cmd: `.\\scripts\\worktree.ps1 new -Story ${s.id} -Name ${slugify(s.title)}${typeArg}` };
+  return {
+    branch: null,
+    cmd: `.\\scripts\\worktree.ps1 new -Story ${s.id} -Name ${slugify(s.title)}${typeArg}`,
+  };
 }
 
 // --- Wyjscie ---------------------------------------------------------------------
 
-const line = (s) => `${s.id.padEnd(5)} ${s.title.slice(0, 52).padEnd(52)} ${s.area.padEnd(4)} ${s.priority.padEnd(3)} ${s.estimate.padStart(4)}`;
+const line = (s) =>
+  `${s.id.padEnd(5)} ${s.title.slice(0, 52).padEnd(52)} ${s.area.padEnd(4)} ${s.priority.padEnd(3)} ${s.estimate.padStart(4)}`;
 const flags = (s, stories) => {
   const f = [`odblokowuje ${downstreamCount(s.id, stories)}`];
   if (s.migration) f.push('MIGRACJA DB');
@@ -274,16 +329,23 @@ function printSnapshot(backlog, snap, opts) {
   const { stories } = backlog;
   const branches = localBranches();
   const todo = stories.filter((s) => s.status !== 'Done').length;
-  console.log(`Backlog: ${stories.length} story, ${snap.done.size} Done, ${todo} do zrobienia. Agenci: ${opts.agents}.\n`);
+  console.log(
+    `Backlog: ${stories.length} story, ${snap.done.size} Done, ${todo} do zrobienia. Agenci: ${opts.agents}.\n`,
+  );
 
   if (snap.inProgress.length) {
     console.log('W toku (zajmuja agentow):');
-    for (const s of snap.inProgress) console.log(`  ${line(s)} ${s.migration ? '[MIGRACJA DB]' : ''}`);
+    for (const s of snap.inProgress)
+      console.log(`  ${line(s)} ${s.migration ? '[MIGRACJA DB]' : ''}`);
     console.log('');
   }
 
   if (!snap.batch.length) {
-    console.log(snap.slots === 0 ? 'Wszyscy agenci sa zajeci story In Progress.' : 'Brak story gotowych do startu.');
+    console.log(
+      snap.slots === 0
+        ? 'Wszyscy agenci sa zajeci story In Progress.'
+        : 'Brak story gotowych do startu.',
+    );
   } else {
     console.log('Do zrobienia ROWNOLEGLE teraz:');
     for (const s of snap.batch) {
@@ -314,7 +376,9 @@ function printPlan(backlog, rounds, opts) {
   console.log(`Plan rund dla ${opts.agents} agentow (kazda runda = story robione jednoczesnie):\n`);
   rounds.forEach((r, i) => {
     if (r.stuck) {
-      console.log(`Runda ${i + 1}: NIE DA SIE KONTYNUOWAC - story czekaja na Blocked/nieistniejace zaleznosci: ${r.stuck.join(', ')}`);
+      console.log(
+        `Runda ${i + 1}: NIE DA SIE KONTYNUOWAC - story czekaja na Blocked/nieistniejace zaleznosci: ${r.stuck.join(', ')}`,
+      );
       return;
     }
     const hours = r.batch.reduce((sum, s) => sum + (parseFloat(s.estimate) || 0), 0);
@@ -339,12 +403,23 @@ if (opts.json) {
   const out = {
     agents: opts.agents,
     inProgress: snap.inProgress.map((s) => toJson(s, backlog.stories)),
-    batch: snap.batch.map((s) => ({ ...toJson(s, backlog.stories), worktree: worktreeHint(s, localBranches()) })),
-    deferred: snap.deferred.map(({ story, reason }) => ({ ...toJson(story, backlog.stories), reason })),
+    batch: snap.batch.map((s) => ({
+      ...toJson(s, backlog.stories),
+      worktree: worktreeHint(s, localBranches()),
+    })),
+    deferred: snap.deferred.map(({ story, reason }) => ({
+      ...toJson(story, backlog.stories),
+      reason,
+    })),
     unlockedNext: snap.unlocked.map((s) => s.id),
     warnings: backlog.warnings,
   };
-  if (opts.plan) out.plan = fullPlan(backlog, opts).map((r) => (r.stuck ? { stuck: r.stuck } : { inProgress: r.inProgress.map((s) => s.id), batch: r.batch.map((s) => s.id) }));
+  if (opts.plan)
+    out.plan = fullPlan(backlog, opts).map((r) =>
+      r.stuck
+        ? { stuck: r.stuck }
+        : { inProgress: r.inProgress.map((s) => s.id), batch: r.batch.map((s) => s.id) },
+    );
   console.log(JSON.stringify(out, null, 2));
 } else {
   if (backlog.warnings.length) {

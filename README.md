@@ -19,16 +19,16 @@ It's a portfolio project, and the real goal is engineering discipline rather tha
 
 ## Tech stack
 
-| Area     | Choice                                                          |
-| -------- | --------------------------------------------------------------- |
-| Frontend | React, Vite, TypeScript                                         |
-| Backend  | Node, Fastify, TypeScript                                       |
-| Database | PostgreSQL 18, Drizzle ORM                                      |
-| Contract | Zod schemas shared by frontend and backend                      |
-| Jobs     | pg-boss (runs on Postgres, so no Redis)                         |
-| Email    | Mailpit in dev/test                                             |
-| Tests    | Vitest, Testcontainers, React Testing Library, Playwright       |
-| CI       | GitHub Actions                                                  |
+| Area     | Choice                                                    |
+| -------- | --------------------------------------------------------- |
+| Frontend | React, Vite, TypeScript                                   |
+| Backend  | Node, Fastify, TypeScript                                 |
+| Database | PostgreSQL 18, Drizzle ORM                                |
+| Contract | Zod schemas shared by frontend and backend                |
+| Jobs     | pg-boss (runs on Postgres, so no Redis)                   |
+| Email    | Mailpit in dev/test                                       |
+| Tests    | Vitest, Testcontainers, React Testing Library, Playwright |
+| CI       | GitHub Actions                                            |
 
 ## Repository layout
 
@@ -55,10 +55,10 @@ docker compose up           # postgres, mailpit, backend, worker, frontend
 
 Once it's running:
 
-| Service     | URL                                   |
-| ----------- | ------------------------------------- |
-| Frontend    | http://localhost:5173                 |
-| Backend API | http://localhost:3000                 |
+| Service     | URL                                    |
+| ----------- | -------------------------------------- |
+| Frontend    | http://localhost:5173                  |
+| Backend API | http://localhost:3000                  |
 | Mailpit     | http://localhost:8025 (captured email) |
 
 Ports come from `.env`, so change them there if they clash.
@@ -94,17 +94,17 @@ The MVP is being built in epics tracked in [`docs/BACKLOG.csv`](docs/BACKLOG.csv
 
 ## Further reading
 
-| Document | What's in it |
-| -------- | ------------ |
-| [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md) | Detailed tour of each package, Docker setup, tooling and the CI pipeline |
-| [`docs/SCHEMA.md`](docs/SCHEMA.md) | Database design, including how the anti-double-booking constraint works |
-| [`docs/BACKLOG.csv`](docs/BACKLOG.csv) | The plan of record: every ticket with acceptance criteria, tests and status |
-| [`docs/DEFERRED_TESTS.md`](docs/DEFERRED_TESTS.md) | Test cases postponed to later tickets, and what already covers them |
-| [`docs/PROJECT_MANAGER.md`](docs/PROJECT_MANAGER.md) | How the backlog is planned and kept in sync with the code |
-| [`agents/BACKEND_DEV.md`](agents/BACKEND_DEV.md) | Backend conventions: layering, validation, concurrency, jobs, testing |
-| [`agents/FRONTEND_DEV.md`](agents/FRONTEND_DEV.md) | Frontend conventions: structure, data fetching, booking UX, accessibility |
-| [`agents/REVIEWER.md`](agents/REVIEWER.md) | Code-review rules every pull request must pass |
-| [`CLAUDE.md`](CLAUDE.md) | Project rules for AI agents working on the repo |
+| Document                                                 | What's in it                                                                |
+| -------------------------------------------------------- | --------------------------------------------------------------------------- |
+| [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md) | Detailed tour of each package, Docker setup, tooling and the CI pipeline    |
+| [`docs/SCHEMA.md`](docs/SCHEMA.md)                       | Database design, including how the anti-double-booking constraint works     |
+| [`docs/BACKLOG.csv`](docs/BACKLOG.csv)                   | The plan of record: every ticket with acceptance criteria, tests and status |
+| [`docs/DEFERRED_TESTS.md`](docs/DEFERRED_TESTS.md)       | Test cases postponed to later tickets, and what already covers them         |
+| [`docs/PROJECT_MANAGER.md`](docs/PROJECT_MANAGER.md)     | How the backlog is planned and kept in sync with the code                   |
+| [`agents/BACKEND_DEV.md`](agents/BACKEND_DEV.md)         | Backend conventions: layering, validation, concurrency, jobs, testing       |
+| [`agents/FRONTEND_DEV.md`](agents/FRONTEND_DEV.md)       | Frontend conventions: structure, data fetching, booking UX, accessibility   |
+| [`agents/REVIEWER.md`](agents/REVIEWER.md)               | Code-review rules every pull request must pass                              |
+| [`CLAUDE.md`](CLAUDE.md)                                 | Project rules for AI agents working on the repo                             |
 
 ## Contributing
 

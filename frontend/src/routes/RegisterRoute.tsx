@@ -25,7 +25,10 @@ export const RegisterRoute = () => {
       <RegisterForm onSubmit={submit} />
 
       <p className={styles.switch}>
-        Already registered? <Link to={paths.login} state={location.state}> Log in </Link>
+        Already registered?
+        <Link to={paths.login} state={location.state}>
+          Log in
+        </Link>
       </p>
     </main>
   );
