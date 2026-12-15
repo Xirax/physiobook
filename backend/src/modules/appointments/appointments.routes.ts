@@ -5,6 +5,8 @@ import {
   appointmentSchema,
   bookAppointmentRequestSchema,
   errorResponseSchema,
+  myAppointmentsQuerySchema,
+  myAppointmentsResponseSchema,
 } from '@physiobook/shared';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
@@ -18,6 +20,7 @@ import {
   bookAppointment,
   cancelAppointment,
 } from './appointments.service.js';
+import { listMyAppointments } from './my-appointments.service.js';
 
 export interface AppointmentsRoutesOptions {
   bookingRateLimitMax: number;
@@ -58,6 +61,27 @@ export async function appointmentsRoutes(
       });
 
       return reply.status(201).send(appointment);
+    },
+  );
+
+  typed.get(
+    '/appointments/me',
+    {
+      onRequest: app.requireRole('user'),
+      schema: {
+        querystring: myAppointmentsQuerySchema,
+        response: {
+          200: myAppointmentsResponseSchema,
+          400: errorResponseSchema,
+          401: errorResponseSchema,
+          403: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { id: userId } = authenticatedUser(request);
+
+      return listMyAppointments(userId, request.query, dependencies);
     },
   );
 
