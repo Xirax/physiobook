@@ -51,40 +51,28 @@ export function dateRangeLabel(from: string, to: string): string {
   return `${start} – ${withYear.format(Date.parse(to))}`;
 }
 
-/** A slot in full, as "Monday, 2 November 2026, 09:00–10:00" on the practice's wall clock. */
-export function slotLabel({ start, end }: Slot, timezone: string): string {
-  const day = new Intl.DateTimeFormat(LOCALE, {
+const fullDay = (timezone: string) =>
+  new Intl.DateTimeFormat(LOCALE, {
     timeZone: timezone,
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
   });
-  const time = new Intl.DateTimeFormat(LOCALE, {
-    timeZone: timezone,
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 
-  return `${day.format(new Date(start))}, ${time.format(new Date(start))}–${time.format(new Date(end))}`;
-}
+const clockTime = (timezone: string) =>
+  new Intl.DateTimeFormat(LOCALE, { timeZone: timezone, hour: '2-digit', minute: '2-digit' });
 
 /** One instant as "Monday, 2 November 2026, 09:00" on the practice's wall clock. */
 export function instantLabel(instant: string, timezone: string): string {
-  const day = new Intl.DateTimeFormat(LOCALE, {
-    timeZone: timezone,
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-  const time = new Intl.DateTimeFormat(LOCALE, {
-    timeZone: timezone,
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const at = new Date(instant);
 
-  return `${day.format(new Date(instant))}, ${time.format(new Date(instant))}`;
+  return `${fullDay(timezone).format(at)}, ${clockTime(timezone).format(at)}`;
+}
+
+/** A slot in full, as "Monday, 2 November 2026, 09:00–10:00" on the practice's wall clock. */
+export function slotLabel({ start, end }: Slot, timezone: string): string {
+  return `${instantLabel(start, timezone)}–${clockTime(timezone).format(new Date(end))}`;
 }
 
 export interface SlotDay {
