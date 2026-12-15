@@ -13,13 +13,16 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly details: readonly FieldError[];
+  /** The whole answer, for a refusal that extends the contract's error shape (a 409's conflicts). */
+  readonly body: unknown;
 
-  constructor(status: number, body: ErrorResponse) {
-    super(body.message);
+  constructor(status: number, error: ErrorResponse, body: unknown = error) {
+    super(error.message);
     this.name = 'ApiError';
     this.status = status;
-    this.code = body.code;
-    this.details = body.details ?? [];
+    this.code = error.code;
+    this.details = error.details ?? [];
+    this.body = body;
   }
 }
 
@@ -71,14 +74,14 @@ export function createApiClient({
 
   const readError = async (response: Response): Promise<ApiError> => {
     const body: unknown = await response.json().catch(() => null);
-    const named = errorResponseSchema.safeParse(body);
+    const named = errorResponseSchema.loose().safeParse(body);
 
     // Anything that is not the contract's error body came from something other
     // than the API answering — a proxy's own 502 page, say. It gets the code
     // that means "we cannot name this", so callers branching on `code` see one
     // shape whatever went wrong.
     return named.success
-      ? new ApiError(response.status, named.data)
+      ? new ApiError(response.status, named.data, body)
       : new ApiError(response.status, {
           code: errorCodes.INTERNAL_ERROR,
           message: `Request failed with status ${String(response.status)}`,

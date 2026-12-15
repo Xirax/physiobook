@@ -125,3 +125,44 @@ the dev server. The proxy fix is now untested end to end until E7.
 | Practice-tz today and the 62-day horizon                   | `frontend/src/features/booking/booking-week.test.ts`          |
 | User-only; confirm before POST; 201 / 409 / 422 outcomes   | `frontend/src/routes/BookAppointment.test.tsx`                |
 | The race itself (exactly one winner, no deadlock)          | `backend/tests/race/concurrent-booking.test.ts` (3.3)         |
+
+---
+
+## E5.4 — Admin dashboard UI → owed by **E7.1**
+
+**Why deferred:** the same missing harness as E1.5 above — `e2e/` is still a
+placeholder and standing Playwright up is 7.1's scope. Agreed when 5.4 was
+planned; 7.1's test cases now list these scenarios.
+
+**What this costs:** the RTL suite stubs the api-client, so it proves the
+dashboard reacts correctly to every answer but not that a click reaches the
+real backend. 5.4 found two such seams: the three admin paths were in neither
+proxy list, and the api-client's strict error parse turned the 409's
+`conflicts` into a generic error. Both are fixed and unit-tested; the full
+click-to-Postgres path waits for E7.
+
+### Cases still owed
+
+- [ ] **Book time off:** the admin enters a free range on the practice clock →
+      "Time off booked: …", it appears under Upcoming, and its slots leave
+      `/book`.
+- [ ] **Overlap error:** a range overlapping a patient's appointment → the
+      alert lists "Appointment: …" and nothing is written.
+- [ ] **Remove time off:** Remove → "Those hours are bookable again", the item
+      leaves the list and its slots are back on `/book`.
+- [ ] **Hard-cancel:** Cancel on a patient's row → confirm → "Cancelled …", the
+      row leaves the upcoming list, the slot is bookable again and the
+      cancellation email lands in Mailpit (with 7.3's harness).
+
+### Already covered — do not rewrite
+
+| Behaviour                                                    | Where                                                                                    |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| List, range/status filters, invalid range fetches nothing    | `frontend/src/routes/admin/AdminHome.test.tsx`                                           |
+| Hard-cancel: confirm, keep, 409 explained, lists refetched   | `frontend/src/routes/admin/AdminHome.test.tsx`, `appointments-api.test.tsx`              |
+| Workload: day/ISO-week ranges, legend, table view, refetches | `frontend/src/features/dashboard/Workload*.test.tsx`, `workload-*.test.ts*`              |
+| Time-off form: practice clock → UTC, DST gap, inline errors  | `frontend/src/features/dashboard/time-off-form.test.ts`, `src/lib/practice-time.test.ts` |
+| Time-off 409 conflicts listed; remove; refusals explained    | `frontend/src/routes/admin/AdminHome.test.tsx`, `TimeOffList.test.tsx`                   |
+| Extended error bodies survive the api-client                 | `frontend/src/lib/api-client.test.ts`                                                    |
+| `GET /time-off` contents, ordering, scope; 403/401           | `backend/src/modules/availability/time-off*.test.ts`                                     |
+| Proxy entries reach the backend                              | verified by hand on the dev stack (5.4); E2E pays it                                     |

@@ -2,6 +2,7 @@ import {
   createTimeOffRequestSchema,
   errorResponseSchema,
   timeOffConflictResponseSchema,
+  timeOffListResponseSchema,
   timeOffParamsSchema,
   timeOffSchema,
 } from '@physiobook/shared';
@@ -11,7 +12,7 @@ import { z } from 'zod';
 
 import { authenticatedUser } from '../../plugins/auth.js';
 
-import { cancelTimeOff, createTimeOff } from './time-off.service.js';
+import { cancelTimeOff, createTimeOff, listTimeOff } from './time-off.service.js';
 
 export interface TimeOffRoutesOptions {
   now?: () => Date;
@@ -24,6 +25,25 @@ export async function timeOffRoutes(
   const typed = app.withTypeProvider<ZodTypeProvider>();
 
   const dependencies = { db: app.db, now };
+
+  typed.get(
+    '/time-off',
+    {
+      onRequest: app.requireRole('admin'),
+      schema: {
+        response: {
+          200: timeOffListResponseSchema,
+          401: errorResponseSchema,
+          403: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { id: practitionerId } = authenticatedUser(request);
+
+      return listTimeOff(practitionerId, dependencies);
+    },
+  );
 
   typed.post(
     '/time-off',

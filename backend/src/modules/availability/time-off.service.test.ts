@@ -10,7 +10,7 @@ import {
 } from '../../lib/errors.js';
 import { createTestDatabase, type TestDatabase } from '../../../tests/helpers/test-db.js';
 
-import { cancelTimeOff, createTimeOff } from './time-off.service.js';
+import { cancelTimeOff, createTimeOff, listTimeOff } from './time-off.service.js';
 
 const NOW = new Date('2026-11-01T12:00:00Z');
 
@@ -272,6 +272,62 @@ describe('time-off service', () => {
 
       await expect(createWith(db, at('09:00'), at('12:00'))).rejects.toBe(error);
       expect(counts.inserts).toBe(1);
+    });
+  });
+
+  describe('listTimeOff', () => {
+    const list = (now = NOW, practitioner = practitionerId) =>
+      listTimeOff(practitioner, { db: database.db, now: () => now });
+
+    it('Answers an empty list when there is no time-off', async () => {
+      expect(await list()).toEqual([]);
+    });
+
+    it('Lists active time-off earliest first with its note', async () => {
+      const later = await create(at('11:00'), at('12:00'));
+      const earlier = await create(at('09:00'), at('10:00'), 'Dentist');
+
+      expect(await list()).toEqual([
+        { id: earlier.id, start: at('09:00'), end: at('10:00'), note: 'Dentist' },
+        { id: later.id, start: at('11:00'), end: at('12:00'), note: null },
+      ]);
+    });
+
+    it('Keeps a time-off that has started but not ended', async () => {
+      const { id } = await create(at('09:00'), at('12:00'));
+
+      expect((await list(new Date(at('11:59')))).map((timeOff) => timeOff.id)).toEqual([id]);
+    });
+
+    it('Leaves out a time-off that ends exactly now', async () => {
+      await create(at('09:00'), at('12:00'));
+
+      expect(await list(new Date(at('12:00')))).toEqual([]);
+    });
+
+    it.each(['cancelled', 'cancelled_by_admin'] as const)(
+      'Leaves out a %s time-off',
+      async (status) => {
+        await insertBlock(at('09:00'), at('12:00'), { kind: 'time_off', status });
+
+        expect(await list()).toEqual([]);
+      },
+    );
+
+    it('Leaves out appointments', async () => {
+      await insertBlock(at('09:00'), at('10:00'));
+
+      expect(await list()).toEqual([]);
+    });
+
+    it('Leaves out the time-off of another practitioner', async () => {
+      const [other] = await database.db
+        .insert(users)
+        .values({ email: 'fourth@example.com', passwordHash: 'x', fullName: 'Fourth Physio' })
+        .returning({ id: users.id });
+      await insertBlock(at('09:00'), at('12:00'), { kind: 'time_off', practitioner: other!.id });
+
+      expect(await list()).toEqual([]);
     });
   });
 

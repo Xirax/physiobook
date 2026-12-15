@@ -169,6 +169,28 @@ describe('createApiClient', () => {
       expect((await refusalOf(api.request('/auth/login', { method: 'POST' }))).details).toEqual([]);
     });
 
+    it('Names a refusal that extends the error shape, keeping the whole body', async () => {
+      const body = {
+        code: errorCodes.TIME_OFF_CONFLICT,
+        message: 'Time off overlaps existing blocks',
+        conflicts: [
+          {
+            id: '0b7e7f0c-3a52-4c1e-8f43-6d1f0f6b9a10',
+            kind: 'appointment',
+            start: '2026-11-02T08:00:00.000Z',
+            end: '2026-11-02T09:00:00.000Z',
+          },
+        ],
+      };
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(json(409, body));
+      const { api } = clientWith(fetch);
+
+      const error = await refusalOf(api.request('/time-off', { method: 'POST', body: {} }));
+
+      expect(error.code).toBe(errorCodes.TIME_OFF_CONFLICT);
+      expect(error.body).toEqual(body);
+    });
+
     it('Names a body that is not the contract at all', async () => {
       const fetch = vi
         .fn<typeof globalThis.fetch>()

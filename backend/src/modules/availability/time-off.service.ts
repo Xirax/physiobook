@@ -102,6 +102,36 @@ export async function createTimeOff(
   }
 }
 
+export async function listTimeOff(
+  practitionerId: string,
+  { db, now }: TimeOffDependencies,
+): Promise<TimeOff[]> {
+  const rows = await db
+    .select({
+      id: calendarBlocks.id,
+      start: periodStart,
+      end: periodEnd,
+      note: calendarBlocks.note,
+    })
+    .from(calendarBlocks)
+    .where(
+      and(
+        eq(calendarBlocks.practitionerId, practitionerId),
+        eq(calendarBlocks.kind, 'time_off'),
+        eq(calendarBlocks.status, 'active'),
+        sql`${periodEnd} > ${now().toISOString()}::timestamptz`,
+      ),
+    )
+    .orderBy(asc(periodStart), asc(calendarBlocks.id));
+
+  return rows.map((row) => ({
+    id: row.id,
+    start: row.start.toISOString(),
+    end: row.end.toISOString(),
+    note: row.note,
+  }));
+}
+
 export async function cancelTimeOff(
   practitionerId: string,
   id: string,

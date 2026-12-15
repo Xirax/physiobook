@@ -6,7 +6,8 @@ export interface TextFieldProps {
   name: string;
   label: string;
   value: string;
-  type?: 'text' | 'email' | 'password';
+  type?: 'text' | 'email' | 'password' | 'datetime-local';
+  required?: boolean;
   autoComplete?: string;
   inputMode?: 'text' | 'numeric';
   /** The id of a `<datalist>` offering suggestions without restricting the value. */
@@ -22,6 +23,7 @@ export const TextField = ({
   label,
   value,
   type = 'text',
+  required = true,
   autoComplete,
   inputMode,
   list,
@@ -52,7 +54,7 @@ export const TextField = ({
         autoComplete={autoComplete}
         inputMode={inputMode}
         list={list}
-        required
+        required={required}
         aria-invalid={error !== undefined}
         aria-describedby={describedBy === '' ? undefined : describedBy}
         onChange={(event) => {
