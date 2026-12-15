@@ -44,7 +44,7 @@ RUN pnpm --filter @physiobook/frontend build
 
 # --- runtime: nginx serving the built assets ----------------------------------
 FROM nginx:1.30.4-alpine AS runtime
-COPY docker/frontend/nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker/frontend/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/frontend/dist /usr/share/nginx/html
 
 EXPOSE 80
