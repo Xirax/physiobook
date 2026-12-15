@@ -16,6 +16,25 @@ export function nearestUpcoming(
   );
 }
 
+/**
+ * The next instant the server would answer differently: an appointment starts
+ * and moves to past, or a cancellable one reaches its cutoff.
+ */
+export function nextListChange(
+  upcoming: readonly UpcomingAppointment[],
+  now: number,
+): number | undefined {
+  const changes = upcoming
+    .flatMap((appointment) => [
+      appointment.start,
+      ...(appointment.can_cancel ? [appointment.cancellable_until] : []),
+    ])
+    .map((instant) => Date.parse(instant))
+    .filter((instant) => instant > now);
+
+  return changes.length === 0 ? undefined : Math.min(...changes);
+}
+
 const unit = (count: number, name: string) => `${count} ${name}${count === 1 ? '' : 's'}`;
 
 /** The two largest units that matter at this distance: "2 days 3 hours", "12 minutes 5 seconds". */

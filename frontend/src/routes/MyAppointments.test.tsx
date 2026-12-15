@@ -6,7 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderAppAt, testUser } from '../../tests/render-app';
 import { SETTINGS_PATH } from '../features/availability/availability-api';
-import { cancelPath, MY_APPOINTMENTS_PATH } from '../features/my-appointments/my-appointments-api';
+import {
+  cancelPath,
+  LIST_CHANGE_MARGIN_MS,
+  MY_APPOINTMENTS_PATH,
+} from '../features/my-appointments/my-appointments-api';
 import { ApiError } from '../lib/api-client';
 
 const NOW = new Date('2026-11-02T08:00:00.000Z');
@@ -195,6 +199,38 @@ describe('The appointments panel', () => {
 });
 
 describe('Cancelling an appointment', () => {
+  it('Disables Cancel by itself once the cutoff passes while the page is open', async () => {
+    vi.useFakeTimers({ now: NOW, shouldAdvanceTime: true });
+    const cutoff = '2026-11-02T08:01:00.000Z';
+    const closingSoon: UpcomingAppointment = {
+      ...eligible,
+      cancellable_until: cutoff,
+    };
+
+    renderAppAt('/my-appointments', {
+      session: testUser,
+      answer: (path) => {
+        if (path === SETTINGS_PATH) return settings;
+        if (path !== MY_APPOINTMENTS_PATH) return undefined;
+
+        return {
+          upcoming: [{ ...closingSoon, can_cancel: Date.now() <= Date.parse(cutoff) }],
+          past: [],
+        } satisfies MyAppointmentsResponse;
+      },
+    });
+
+    const button = await cancelButton(/Cancel appointment on Thursday, 5 November/);
+    expect(button).toBeEnabled();
+
+    await vi.advanceTimersByTimeAsync(Date.parse(cutoff) - NOW.getTime() + LIST_CHANGE_MARGIN_MS);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Cancel appointment on Thursday/ })).toBeDisabled();
+    });
+    expect(screen.getByText(/Too close to cancel online/)).toBeVisible();
+  });
+
   it('Cancels after confirmation, refetches, and tags the appointment cancelled', async () => {
     const onCancel = vi.fn();
     const { api } = renderAppAt('/my-appointments', {

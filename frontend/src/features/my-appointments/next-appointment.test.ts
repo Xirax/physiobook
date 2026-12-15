@@ -1,7 +1,7 @@
 import type { UpcomingAppointment } from '@physiobook/shared';
 import { describe, expect, it } from 'vitest';
 
-import { formatCountdown, nearestUpcoming } from './next-appointment';
+import { formatCountdown, nearestUpcoming, nextListChange } from './next-appointment';
 
 const NOW = new Date('2026-11-02T08:00:00.000Z');
 
@@ -53,6 +53,48 @@ describe('nearestUpcoming', () => {
 
   it('Finds nothing in an empty list', () => {
     expect(nearestUpcoming([], NOW)).toBeUndefined();
+  });
+});
+
+describe('nextListChange', () => {
+  const at = (iso: string) => Date.parse(iso);
+
+  it('Is the cutoff of a cancellable appointment when that comes first', () => {
+    const cancellable = {
+      ...appointment('2026-11-03T09:00:00.000Z'),
+      cancellable_until: '2026-11-02T09:00:00.000Z',
+    };
+
+    expect(nextListChange([cancellable], NOW.getTime())).toBe(at('2026-11-02T09:00:00.000Z'));
+  });
+
+  it('Ignores the cutoff of one that can no longer be cancelled', () => {
+    const locked = {
+      ...appointment('2026-11-02T10:00:00.000Z'),
+      can_cancel: false,
+      cancellable_until: '2026-11-01T10:00:00.000Z',
+    };
+
+    expect(nextListChange([locked], NOW.getTime())).toBe(at('2026-11-02T10:00:00.000Z'));
+  });
+
+  it('Counts the start of a cancelled appointment, which still moves it to past', () => {
+    const cancelled = {
+      ...appointment('2026-11-02T10:00:00.000Z', 'cancelled'),
+      can_cancel: false,
+    };
+
+    expect(nextListChange([cancelled], NOW.getTime())).toBe(at('2026-11-02T10:00:00.000Z'));
+  });
+
+  it('Skips boundaries already behind, so a fast client clock cannot loop', () => {
+    const started = { ...appointment('2026-11-02T07:00:00.000Z'), can_cancel: false };
+
+    expect(nextListChange([started], NOW.getTime())).toBeUndefined();
+  });
+
+  it('Has nothing to wait for in an empty list', () => {
+    expect(nextListChange([], NOW.getTime())).toBeUndefined();
   });
 });
 
