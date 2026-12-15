@@ -8,10 +8,11 @@
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test:e2e": "playwright test",
+    "test:e2e": "node --conditions=development node_modules/@playwright/test/cli.js test",
     "test:e2e:install": "playwright install --with-deps chromium"
   },
   "devDependencies": {
+    "@physiobook/db": "workspace:*",
     "@playwright/test": "^1.66.0"
   }
 }

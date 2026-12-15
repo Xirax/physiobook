@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const ROOT_ENV_FILE = '../.env';
 
-if (process.env['E2E_BASE_URL'] === undefined && existsSync(ROOT_ENV_FILE)) {
+if (existsSync(ROOT_ENV_FILE)) {
   process.loadEnvFile(ROOT_ENV_FILE);
 }
 
