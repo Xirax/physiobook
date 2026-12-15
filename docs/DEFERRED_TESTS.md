@@ -18,57 +18,17 @@ rather than a missing decision, and only when it is recorded here.
 
 ---
 
-## E1.5 — Frontend auth flow → owed by **E7**
+## E2.4 — Admin availability UI → owed by **E7.2**
 
-**Why deferred:** the ticket names Playwright E2E cases, but the `e2e/` package is
-still a placeholder (`e2e/tests/placeholder.ts`, and its `package.json`
-description says "wired up in E7"). Standing Playwright up — config, the
-`webServer`/compose wiring, fixtures, and a seeded admin account — is E7's own
-scope, and is a larger job than the cases themselves. Deferring was agreed
-explicitly when E1.5 was planned.
-
-**What this costs:** every case below turns on the **real httpOnly refresh
-cookie** and a **real page reload**. Neither exists in jsdom, so RTL cannot cover
-any of them, however thorough it is. Until E7 these paths are proven only by the
-backend's own tests plus the frontend's stubbed equivalents — the seam between
-them is untested.
-
-### Cases still owed
-
-- [ ] Register → land in the user area, already logged in (no second login step).
-- [ ] Reload after registering → still logged in, with no flash of `/login`
-      (silent refresh rehydrating from the httpOnly cookie).
-- [ ] Log out → the app is in a logged-out state.
-- [ ] After that logout, a guarded route redirects to `/login`.
-- [ ] Admin logs in through the **same** form → lands in the admin area.
-
-### Already covered — do not rewrite
-
-| Behaviour                                                | Where                                                                    |
-| -------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Login/register validation states, shared-schema messages | `frontend/src/features/auth/LoginForm.test.tsx`, `RegisterForm.test.tsx` |
-| Auth-loading gate: spinner, then content                 | `frontend/src/App.test.tsx`                                              |
-| Concurrent 401s trigger exactly one `/auth/refresh`      | `frontend/src/lib/api-client.test.ts`                                    |
-| Refresh failure modes (401 vs 5xx/429 vs network)        | `frontend/src/lib/api-client.test.ts`                                    |
-| Unauthenticated redirect, return-to, wrong-role redirect | `frontend/src/routes/RequireRole.test.tsx`                               |
-| Role-based nav and logout                                | `frontend/src/routes/AppNav.test.tsx`                                    |
-| Session restore, register/login/logout state moves       | `frontend/src/features/auth/AuthProvider.test.tsx`                       |
-
-> The E2E is not a duplicate of these. It exists to prove the one thing they all
-> stub: that the cookie the backend sets is the cookie the browser returns.
-
----
-
-## E2.4 — Admin availability UI → owed by **E7**
-
-**Why deferred:** the same missing harness as E1.5 above — `e2e/` is still a
-placeholder and standing Playwright up is E7's scope. Agreed when 2.4 was
-planned.
+**Why deferred:** `e2e/` was a placeholder until 7.1 stood Playwright up. 7.1
+left these cases to 7.2 (agreed when 7.1 was planned): they edit the schedule
+the e2e seed (`pnpm db:seed:e2e`) gives every other spec, so the spec that pays
+them must put the seeded hours and timezone back when it finishes.
 
 **What this costs:** the RTL suite stubs the api-client, so it proves the screen
 reacts to what `/slots` answers, but not that the real slot grid answers with
 the new hours and timezone after a real save. That seam — PUT, then the 2.3 grid
-recomputing over real Postgres — is untested end to end until E7.
+recomputing over real Postgres — is untested end to end until 7.2.
 
 ### Cases still owed
 
@@ -93,23 +53,21 @@ recomputing over real Postgres — is untested end to end until E7.
 
 ---
 
-## E3.5 — Booking UI (slot picker) → owed by **E7.1 / E7.2**
+## E3.5 — Booking UI (slot picker) → owed by **E7.2**
 
-**Why deferred:** the same missing harness as E1.5 above — `e2e/` is still a
-placeholder and standing Playwright up is 7.1's scope; 7.2 (two-user race)
-already depends on 3.5. Agreed when 3.5 was planned.
+**Why deferred:** `e2e/` was a placeholder until 7.1 stood Playwright up, and
+7.2 (two-user race) owns the race. Agreed when 3.5 was planned. 7.1 paid the
+book-end-to-end case (`e2e/tests/booking.spec.ts`, `journey.spec.ts`), which
+also proves the `/appointments` proxy entry.
 
 **What this costs:** the RTL suite stubs the api-client, so it proves the page
 reacts correctly to a 201, a 409 and a 422, but not that a click reaches the
 real backend. That seam is exactly where 3.5 found a bug no unit test could
 see: `/appointments` was in neither proxy list, so a booking would have died at
-the dev server. The proxy fix is now untested end to end until E7.
+the dev server.
 
 ### Cases still owed
 
-- [ ] **7.1 — book end-to-end:** a patient opens `/book`, picks an open slot,
-      confirms → sees "Booked: …", the slot is gone from the picker, and it
-      appears on `/my-appointments` once 6.2 lands.
 - [ ] **7.2 — two-tab race:** two patients poised on the same slot confirm
       together → one sees "Booked", the other sees "Someone else has just booked
       that slot" and the slot leaves their picker; exactly one active
@@ -128,31 +86,20 @@ the dev server. The proxy fix is now untested end to end until E7.
 
 ---
 
-## E5.4 — Admin dashboard UI → owed by **E7.1**
+## E5.4 — Admin dashboard UI → owed by **E7.3**
 
-**Why deferred:** the same missing harness as E1.5 above — `e2e/` is still a
-placeholder and standing Playwright up is 7.1's scope. Agreed when 5.4 was
-planned; 7.1's test cases now list these scenarios.
+**Why deferred:** 7.1 paid the dashboard journeys (`e2e/tests/admin.spec.ts`:
+book time off, the overlap error, remove time off, hard-cancel). What is left
+needs 7.3's Mailpit assertions.
 
-**What this costs:** the RTL suite stubs the api-client, so it proves the
-dashboard reacts correctly to every answer but not that a click reaches the
-real backend. 5.4 found two such seams: the three admin paths were in neither
-proxy list, and the api-client's strict error parse turned the 409's
-`conflicts` into a generic error. Both are fixed and unit-tested; the full
-click-to-Postgres path waits for E7.
+**What this costs:** the backend's own tests prove the cancellation job sends
+its mail, and 7.1 proves the click reaches the backend, but nothing yet shows
+the email a patient receives after a hard-cancel from the dashboard.
 
 ### Cases still owed
 
-- [ ] **Book time off:** the admin enters a free range on the practice clock →
-      "Time off booked: …", it appears under Upcoming, and its slots leave
-      `/book`.
-- [ ] **Overlap error:** a range overlapping a patient's appointment → the
-      alert lists "Appointment: …" and nothing is written.
-- [ ] **Remove time off:** Remove → "Those hours are bookable again", the item
-      leaves the list and its slots are back on `/book`.
-- [ ] **Hard-cancel:** Cancel on a patient's row → confirm → "Cancelled …", the
-      row leaves the upcoming list, the slot is bookable again and the
-      cancellation email lands in Mailpit (with 7.3's harness).
+- [ ] **Hard-cancel email:** after the admin cancels a patient's appointment from
+      the list, the cancellation email reaches that patient in Mailpit.
 
 ### Already covered — do not rewrite
 
@@ -165,36 +112,4 @@ click-to-Postgres path waits for E7.
 | Time-off 409 conflicts listed; remove; refusals explained    | `frontend/src/routes/admin/AdminHome.test.tsx`, `TimeOffList.test.tsx`                   |
 | Extended error bodies survive the api-client                 | `frontend/src/lib/api-client.test.ts`                                                    |
 | `GET /time-off` contents, ordering, scope; 403/401           | `backend/src/modules/availability/time-off*.test.ts`                                     |
-| Proxy entries reach the backend                              | verified by hand on the dev stack (5.4); E2E pays it                                     |
-
----
-
-## E6.2 — User panel UI → owed by **E7.1**
-
-**Why deferred:** the same missing harness as E1.5 above — `e2e/` is still a
-placeholder and standing Playwright up is 7.1's scope. Agreed when 6.2 was
-planned; 7.1's description now names this scenario.
-
-**What this costs:** the RTL suite stubs the api-client, so it proves the panel
-reacts correctly to the list and to a 200 or 422 from the cancel, but not that
-`GET /appointments/me` and `DELETE /appointments/:id` reach the real backend, or
-that `can_cancel` on a real row agrees with what the real cancel accepts.
-
-### Cases still owed
-
-- [ ] **View the panel:** a patient with an upcoming appointment opens
-      `/my-appointments` → it is listed on the practice clock and the countdown
-      to it is shown.
-- [ ] **Cancel an eligible appointment:** Cancel → confirm → "Cancelled …", the
-      row is tagged "Cancelled" after the refetch, and the countdown moves on or
-      disappears.
-
-### Already covered — do not rewrite
-
-| Behaviour                                                       | Where                                                                                              |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Nearest active appointment, formatting, ticking, roll-over      | `frontend/src/features/my-appointments/next-appointment.test.ts`, `Countdown.test.tsx`             |
-| Disabled cancel inside the cutoff + explanation; cancelled tags | `frontend/src/features/my-appointments/UpcomingList.test.tsx`, `PastList.test.tsx`                 |
-| Cancel flow: confirm, keep, refetch, 422 explained, empty state | `frontend/src/routes/MyAppointments.test.tsx`                                                      |
-| Hooks hit the right paths and refetch on success and refusal    | `frontend/src/features/my-appointments/my-appointments-api.test.tsx`                               |
-| `can_cancel` agrees with the cancel endpoint                    | `backend/src/modules/appointments/my-appointments.service.test.ts`, `appointments.my-list.test.ts` |
+| Time off, overlap error, remove, hard-cancel, end to end     | `e2e/tests/admin.spec.ts` (7.1)                                                          |

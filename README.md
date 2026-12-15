@@ -68,14 +68,25 @@ Ports come from `.env`, so change them there if they clash.
 ```bash
 pnpm test             # unit + integration tests (starts a real Postgres via Testcontainers)
 pnpm test:coverage    # same, with a coverage report
+pnpm test:e2e         # Playwright against a running base stack (see below)
 pnpm lint             # ESLint
 pnpm typecheck        # TypeScript, strict
 pnpm format           # Prettier
 pnpm db:migrate       # apply migrations
 pnpm db:seed          # load seed data
+pnpm db:seed:e2e      # the known schedule the e2e specs need (overwrites business hours)
 ```
 
 Integration tests need Docker running, because they run against real PostgreSQL rather than mocks.
+
+End-to-end tests run against the production-like stack:
+
+```bash
+pnpm --filter @physiobook/e2e test:e2e:install   # Chromium, once per machine
+docker compose -f docker-compose.yml up -d --build --wait
+pnpm db:migrate && pnpm db:seed:e2e
+pnpm test:e2e
+```
 
 ## Project status
 

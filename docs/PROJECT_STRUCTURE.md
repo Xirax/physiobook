@@ -30,12 +30,12 @@ physiobook/
 │   ├── frontend.Dockerfile
 │   ├── backend.Dockerfile
 │   ├── frontend/
-│   │   └── nginx.conf        # SPA fallback + cache headers for the built assets
+│   │   └── nginx.conf        # SPA fallback, cache headers, API proxy (a template: ${BACKEND_PORT})
 │   └── postgres/
 │       └── init.sql          # extensions (btree_gist, citext) on first boot — single source
 ├── .github/
 │   └── workflows/
-│       ├── ci.yml            # lint → typecheck → unit/integration → coverage (e2e added in E7)
+│       ├── ci.yml            # lint → typecheck → unit/integration → coverage → e2e
 │       └── docker-smoke.yml  # compose up → healthchecks → btree_gist → down
 ├── docker-compose.yml        # Postgres + Mailpit + backend + worker + frontend
 ├── docker-compose.override.yml   # local dev tweaks (hot reload w/ polling, exposed ports); auto-applied
@@ -366,7 +366,8 @@ frontend   →  Vite dev server (dev) / static build served (prod)
 - The base `docker-compose.yml` is CI/prod-like; **`docker-compose.override.yml`** layers on dev conveniences (bind-mounts for hot reload, **file-watch polling** so reloads fire from the Windows filesystem, exposed debug ports) and is applied automatically in local runs.
 - Each service defines a **TCP/port-level healthcheck** — except the worker, whose probe is HTTP-level (`/health` reports pg-boss connected). The CI smoke test brings the base stack up, waits for those to pass, round-trips a no-op job through the worker and asserts it exits 0 on SIGTERM.
 - Per-service Dockerfiles live in `docker/` as multi-stage builds (deps → build → slim runtime), keeping production images small.
-- **Mailpit** means every notification is testable end-to-end without sending real email — the same capture point CI uses (in the E7 e2e stage).
+- **Mailpit** means every notification is testable end-to-end without sending real email — the same capture point CI uses (in the e2e stage).
+- **nginx's upstream port comes from `BACKEND_PORT` (7.1).** `docker/frontend/nginx.conf` is copied into the image as a template, and the nginx image fills `${BACKEND_PORT}` in at start-up (only variables that are set, so nginx's own `$host` and `$uri` survive). Before 7.1 it said `backend:3000`, so the base stack broke in any checkout that moved the API port.
 - **Prerequisite:** Docker Desktop with the WSL2 backend, and a root `.env` (`cp .env.example .env`). The base file references every variable without a default, so a missing `.env` fails at `up` rather than booting with surprise credentials.
 
 **Two gotchas worth not rediscovering:**
@@ -397,15 +398,16 @@ Runs on every push / PR (`ubuntu-latest`), in order, failing fast:
 4. format       (prettier --check)
 5. unit + integration tests   (Vitest; Postgres via Testcontainers, Docker on the runner)
 6. coverage     (Vitest v8; upload as GitHub artifact + job summary; gate mechanism enforced)
+7. e2e          (Playwright against the base compose stack, freshly migrated and seeded)
 ```
 
-- All six stages are **steps in a single job**, not six jobs: steps already stop at the first failure (the fail-fast requirement), and separate jobs would each repeat checkout + install for no benefit at this size.
+- All seven stages are **steps in a single job**, not seven jobs: steps already stop at the first failure (the fail-fast requirement), and separate jobs would each repeat checkout + install for no benefit at this size.
 - The job is named **`verify`**, and the stage list lives in a comment inside the workflow rather than in `name:`. Branch protection matches the required check by that exact string, so a descriptive name would silently detach protection the moment a stage is added (E7's e2e) — with no error reported anywhere.
 - **Blocking a PR requires `verify` to be a required status check** on `main`, configured in repo settings — no file in this repo can set it. Until that is ticked, a red run is advisory and the merge button stays green.
 - Integration/race/overlap tests provision Postgres with the **same Testcontainers harness** used locally — there is no separate service-container path — so they run identically in CI and on a dev machine. **Docker must be running locally** to run the suite; `ubuntu-latest` provides it on CI.
 - Every package's suite runs through the **root `vitest.config.ts` as a Vitest project** (`pnpm test`), not `pnpm -r test`, because the gate needs one coverage number for the whole repo rather than one unmergeable report per package. Packages join the `projects` list as they grow tests.
 - **`concurrency`** cancels superseded runs on PR branches; runs on `main` are never cancelled, so every landed commit keeps its own verdict.
-- **e2e (Playwright against the docker-compose stack + Mailpit) is added in E7**, not in the 0.3 skeleton. Stories that shipped before the harness existed and therefore owe E7 their E2E cases are listed in **`DEFERRED_TESTS.md`** — that file is E7's worklist, and a deferred case with no entry there is a process failure, not a scheduling one.
+- **e2e (7.1)** runs after coverage, in the same job: `.env` from `.env.example` with `AUTH_RATE_LIMIT_MAX` raised (every spec registers a patient from one address; the limit has its own backend tests), boot Postgres, `pnpm db:migrate`, `pnpm db:seed:e2e` (a known schedule: Europe/Warsaw, open 08:00–18:00 every day), boot the base stack, `pnpm test:e2e`, upload the Playwright report and traces on failure, `down -v`. The runner's empty volume makes every run start from a fresh database. Locally, run it against the base stack (`docker compose -f docker-compose.yml up`), not the dev override: the Vite dev proxy drops requests under load. Specs share one database and run on one worker; each registers its own patient and picks a slot open at the time, so reruns on a long-lived database do not collide. Cases still owed by stories that shipped before the harness are listed in **`DEFERRED_TESTS.md`** — a deferred case with no entry there is a process failure, not a scheduling one.
 - The coverage **gate mechanism** lands with the pipeline (placeholder threshold, so the empty scaffold stays green); the **real threshold is set and enforced in ticket 7.4**, keeping the "full coverage" goal enforceable rather than aspirational. The threshold is the `COVERAGE_THRESHOLD` env var — set once in `ci.yml`, read by `vitest.config.ts`, overridable locally (`COVERAGE_THRESHOLD=80 pnpm test:coverage`).
 - Coverage is reported with `all: true`, so an untested module shows as a 0% row rather than being omitted — coverage cannot look healthy by virtue of files nobody imported.
 
