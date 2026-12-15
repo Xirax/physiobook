@@ -9,6 +9,11 @@
       "types": "./src/index.ts",
       "development": "./src/index.ts",
       "default": "./dist/index.js"
+    },
+    "./seed-e2e": {
+      "types": "./src/seed-e2e.ts",
+      "development": "./src/seed-e2e.ts",
+      "default": "./dist/seed-e2e.js"
     }
   },
   "scripts": {
@@ -18,7 +23,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/migrate.ts",
-    "db:seed": "tsx src/seed.ts"
+    "db:seed": "tsx src/seed.ts",
+    "db:seed:e2e": "tsx src/seed-e2e.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.2",

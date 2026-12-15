@@ -181,6 +181,9 @@ services:
       context: .
       dockerfile: docker/frontend.Dockerfile
       target: runtime
+    environment:
+      # Fills the upstream port into docker/frontend/nginx.conf at start-up.
+      BACKEND_PORT: ${BACKEND_PORT}
     ports:
       - '${FRONTEND_PORT}:80'
     depends_on:

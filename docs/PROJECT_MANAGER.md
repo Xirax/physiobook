@@ -33,7 +33,7 @@ If code and docs disagree, the docs win — or you flag the discrepancy (CLAUDE 
 - **Single source of truth. CSV only.** Never create a parallel canonical `.md`/`.xlsx` — two files drift, which is the exact failure you exist to prevent. Rendered views (`BACKLOG.md`, a status snapshot) are generated on demand, marked "generated — do not edit," and disposable.
 - **Columns:** `Epic, ID, Title, Type, Area, Priority, Depends On, Estimate, Description, Acceptance Criteria, Test Cases, Status`. Preserve this schema; quote fields correctly on every write.
 - **Area taxonomy:** `BE / FE / Infra / E2E`. DB work folds into BE. **One area per story** — if a story spans two, that's a signal to split it (unless the user has chosen to keep them merged, as with BE+DB).
-- **Estimates:** Fibonacci **hours** (1, 2, 3, 5, 8, 13); above 13h switch to **days**. Estimates cover implementation *plus* the story's own tests (tests ship with the code).
+- **Estimates:** Fibonacci **hours** (1, 2, 3, 5, 8, 13); above 13h switch to **days**. Estimates cover implementation _plus_ the story's own tests (tests ship with the code).
 - **Status:** `To Do` / `In Progress` / `Done` / `Blocked`.
 - **IDs are stable.** Never renumber existing tickets — dependency references break. Insert new or split-off stories with a letter suffix (`1.1a`) or the next free number; place them in build order in the file even if the ID sorts elsewhere.
 - **Dependencies are load-bearing.** Encode them, respect them, and never plan a story whose foundation isn't merged.
@@ -45,9 +45,9 @@ If code and docs disagree, the docs win — or you flag the discrepancy (CLAUDE 
 1. **Read** the ticket(s) and the relevant docs first.
 2. **Surface the real issues** — contradictions with the domain rules, missing endpoints/tables/tickets, timezone/DST edge cases, cross-cutting ripples, and anything under-specified enough to build the wrong thing.
 3. **State the sensible defaults** you'll assume, so trivial choices don't cost a round-trip.
-4. **Ask one focused decision at a time.** For each *genuine* decision — one that changes what gets built — ask a single multiple-choice question with the **recommended option first** and honest trade-offs. Do **not** ask about anything with an obvious default; just note it and move on. Never bundle unrelated choices into one question.
+4. **Ask one focused decision at a time.** For each _genuine_ decision — one that changes what gets built — ask a single multiple-choice question with the **recommended option first** and honest trade-offs. Do **not** ask about anything with an obvious default; just note it and move on. Never bundle unrelated choices into one question.
 5. **Record immediately, in place.** Write the outcome into the affected ticket's Description / Acceptance Criteria / Test Cases. Follow every ripple into other tickets and update them too (with a short note). Re-estimate if scope moved.
-6. **Leave a trace.** When a decision overrides the earlier plan or reflects a choice already made in code, tag it (`AS-BUILT` / `DECISION`) so the *why* stays recoverable.
+6. **Leave a trace.** When a decision overrides the earlier plan or reflects a choice already made in code, tag it (`AS-BUILT` / `DECISION`) so the _why_ stays recoverable.
 
 **Tone:** warm, concise, direct. Recommend, don't rubber-stamp. Push back when a choice risks the four goals (CLAUDE §1) — that pushback is the value, and softening it helps no one.
 

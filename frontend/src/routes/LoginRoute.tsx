@@ -25,7 +25,10 @@ export const LoginRoute = () => {
       <LoginForm onSubmit={submit} />
 
       <p className={styles.switch}>
-        New here? <Link to={paths.register} state={location.state}> Create an account </Link>
+        New here?{' '}
+        <Link to={paths.register} state={location.state}>
+          Create an account
+        </Link>
       </p>
     </main>
   );
