@@ -10,19 +10,7 @@ import { AppointmentFilters } from './AppointmentFilters';
 import { AppointmentsList } from './AppointmentsList';
 import { describeCancelError } from './cancel-errors';
 import styles from './Dashboard.module.scss';
-
-type Outcome = { status: 'cancelled'; label: string } | { status: 'refused'; message: string };
-
-const OutcomeMessage = ({ outcome }: { outcome: Outcome }) =>
-  outcome.status === 'cancelled' ? (
-    <p className={styles.success} role="status">
-      {`Cancelled ${outcome.label}. The patient is being emailed.`}
-    </p>
-  ) : (
-    <p className={styles.alert} role="alert">
-      {outcome.message}
-    </p>
-  );
+import { OutcomeMessage, type Outcome } from './OutcomeMessage';
 
 export const AppointmentsSection = ({ timezone }: { timezone: string }) => {
   const headingId = useId();
@@ -40,7 +28,10 @@ export const AppointmentsSection = ({ timezone }: { timezone: string }) => {
   const confirm = (appointment: AdminAppointment) => {
     hardCancel.mutate(appointment.id, {
       onSuccess: () => {
-        setOutcome({ status: 'cancelled', label: describe(appointment) });
+        setOutcome({
+          status: 'done',
+          message: `Cancelled ${describe(appointment)}. The patient is being emailed.`,
+        });
       },
       onError: (error) => {
         setOutcome({ status: 'refused', message: describeCancelError(error) });

@@ -4,13 +4,12 @@ import { useId, useState } from 'react';
 import { rangeLabel } from '../../lib/practice-time';
 import { queryView } from '../../lib/query-view';
 import styles from './Dashboard.module.scss';
+import { OutcomeMessage, type Outcome } from './OutcomeMessage';
 import { useBookTimeOff, useRemoveTimeOff, useTimeOffList } from './time-off-api';
 import { conflictsOf, describeRemoveTimeOffError } from './time-off-errors';
 import { timeOffRequest, type TimeOffFormValues } from './time-off-form';
 import { TimeOffForm } from './TimeOffForm';
 import { TimeOffList } from './TimeOffList';
-
-type Outcome = { status: 'done'; message: string } | { status: 'refused'; message: string };
 
 export const TimeOffSection = ({ timezone }: { timezone: string }) => {
   const headingId = useId();
@@ -57,16 +56,7 @@ export const TimeOffSection = ({ timezone }: { timezone: string }) => {
       </h2>
       <p className={styles.muted}>{`Enter times on the practice clock (${timezone}).`}</p>
 
-      {outcome?.status === 'done' && (
-        <p className={styles.success} role="status">
-          {outcome.message}
-        </p>
-      )}
-      {outcome?.status === 'refused' && (
-        <p className={styles.alert} role="alert">
-          {outcome.message}
-        </p>
-      )}
+      {outcome !== null && <OutcomeMessage outcome={outcome} />}
 
       {/* Remounted after each booking, so the form starts empty again. */}
       <TimeOffForm key={bookings} timezone={timezone} conflicts={conflicts} onSubmit={onSubmit} />

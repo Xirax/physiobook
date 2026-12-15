@@ -146,7 +146,7 @@ describe('Hard-cancelling from the dashboard', () => {
     };
   };
 
-  it('Cancels after confirming, then shows the refreshed list', async () => {
+  it('Cancels after confirming, then shows the refreshed list with focus on the outcome', async () => {
     const { api } = await openDashboard(
       practiceCancelling(() => ({ ...upcoming, status: 'cancelled_by_admin' })),
     );
@@ -164,6 +164,7 @@ describe('Hard-cancelling from the dashboard', () => {
       'Cancelled Grace Hopper, Monday, 2 November 2026, 09:00–10:00. The patient is being emailed.',
     );
     expect(await appointments().findByText('No appointments match these filters.')).toBeVisible();
+    expect(screen.getByRole('status')).toHaveFocus();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(api.request).toHaveBeenCalledWith(
       hardCancelPath(upcoming.id),
@@ -182,7 +183,7 @@ describe('Hard-cancelling from the dashboard', () => {
     expect(api.request).not.toHaveBeenCalledWith(hardCancelPath(upcoming.id), expect.anything());
   });
 
-  it('Explains a refusal and refreshes the list', async () => {
+  it('Explains a refusal, refreshes the list and focuses the explanation', async () => {
     await openDashboard(
       practiceCancelling(() => {
         throw new ApiError(409, { code: errorCodes.ALREADY_CANCELLED, message: 'Cancelled' });
@@ -196,6 +197,7 @@ describe('Hard-cancelling from the dashboard', () => {
       'That appointment was already cancelled. The list is up to date again.',
     );
     expect(await appointments().findByText('No appointments match these filters.')).toBeVisible();
+    expect(appointments().getByRole('alert')).toHaveFocus();
   });
 });
 
@@ -288,7 +290,7 @@ describe('Booking time off from the dashboard', () => {
       .mocked(api.request)
       .mock.calls.filter(([path, options]) => path === TIME_OFF_PATH && options?.method === 'POST');
 
-  it('Books the range read on the practice clock, then clears the form', async () => {
+  it('Books the range read on the practice clock, then clears the form and focuses the outcome', async () => {
     const { api } = await openDashboard(
       booking(() => ({
         id: '2d9f9b2e-5c74-4e3f-8b65-8f3b2b8d1c32',
@@ -317,6 +319,7 @@ describe('Booking time off from the dashboard', () => {
       }),
     );
     expect(timeOff().getByLabelText('Starts')).toHaveValue('');
+    expect(timeOff().getByRole('status')).toHaveFocus();
   });
 
   it('Lists what the range overlaps when the API refuses it', async () => {
@@ -395,7 +398,7 @@ describe('Removing time off from the dashboard', () => {
     expect(timeOff().getByText('Dentist')).toBeVisible();
   });
 
-  it('Removes it, says the hours are bookable again and refreshes the list', async () => {
+  it('Removes it, says the hours are bookable again and keeps focus on that message', async () => {
     const { api } = await openDashboard(practiceRemoving(() => null));
 
     await userEvent.click(await timeOff().findByRole('button', { name: removeButton }));
@@ -404,13 +407,14 @@ describe('Removing time off from the dashboard', () => {
       'Time off removed: Monday, 2 November 2026, 09:00–12:30. Those hours are bookable again.',
     );
     expect(await timeOff().findByText('No upcoming time off.')).toBeVisible();
+    expect(timeOff().getByRole('status')).toHaveFocus();
     expect(api.request).toHaveBeenCalledWith(
       `${TIME_OFF_PATH}/${dentist.id}`,
       expect.objectContaining({ method: 'DELETE' }),
     );
   });
 
-  it('Explains a refusal and refreshes the list', async () => {
+  it('Explains a refusal, refreshes the list and focuses the explanation', async () => {
     await openDashboard(
       practiceRemoving(() => {
         throw new ApiError(409, { code: errorCodes.ALREADY_CANCELLED, message: 'Cancelled' });
@@ -423,6 +427,7 @@ describe('Removing time off from the dashboard', () => {
       'That time off was already removed. The list is up to date again.',
     );
     expect(await timeOff().findByText('No upcoming time off.')).toBeVisible();
+    expect(timeOff().getByRole('alert')).toHaveFocus();
   });
 
   it('Shows newly booked time off in the list', async () => {
