@@ -1,10 +1,12 @@
+import { errorCodes } from '@physiobook/shared';
 import type { AdminAppointment, PracticeSettings } from '@physiobook/shared';
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { SETTINGS_PATH } from '../../features/availability/availability-api';
-import { ADMIN_APPOINTMENTS_PATH } from '../../features/dashboard/appointments-api';
+import { ADMIN_APPOINTMENTS_PATH, hardCancelPath } from '../../features/dashboard/appointments-api';
+import { ApiError } from '../../lib/api-client';
 import { renderAppAt, testAdmin, type AppStubOptions } from '../../../tests/render-app';
 
 const settings: PracticeSettings = {
@@ -44,8 +46,8 @@ const practice: NonNullable<AppStubOptions['answer']> = (path) => {
   return undefined;
 };
 
-const openDashboard = async () => {
-  const rendered = renderAppAt('/admin', { session: testAdmin, answer: practice });
+const openDashboard = async (answer = practice) => {
+  const rendered = renderAppAt('/admin', { session: testAdmin, answer });
 
   await screen.findByRole('region', { name: 'Appointments' });
 
@@ -117,5 +119,76 @@ describe('The admin dashboard appointments', () => {
       'The practice settings could not be loaded.',
     );
     expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+  });
+});
+
+describe('Hard-cancelling from the dashboard', () => {
+  const cancelButton = /^Cancel Grace Hopper’s appointment/;
+
+  const practiceCancelling = (cancel: () => unknown): NonNullable<AppStubOptions['answer']> => {
+    let cancelled = false;
+
+    return (path, options) => {
+      if (path === hardCancelPath(upcoming.id)) {
+        cancelled = true;
+
+        return cancel();
+      }
+      if (path.startsWith(`${ADMIN_APPOINTMENTS_PATH}?`)) return cancelled ? [] : [upcoming];
+
+      return practice(path, options);
+    };
+  };
+
+  it('Cancels after confirming, then shows the refreshed list', async () => {
+    const { api } = await openDashboard(
+      practiceCancelling(() => ({ ...upcoming, status: 'cancelled_by_admin' })),
+    );
+
+    await userEvent.click(await appointments().findByRole('button', { name: cancelButton }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Cancel this appointment?' });
+    expect(dialog).toHaveAccessibleDescription(
+      'Grace Hopper, Monday, 2 November 2026, 09:00–10:00 The patient will be emailed that the practice cancelled it.',
+    );
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel appointment' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Cancelled Grace Hopper, Monday, 2 November 2026, 09:00–10:00. The patient is being emailed.',
+    );
+    expect(await appointments().findByText('No appointments match these filters.')).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(api.request).toHaveBeenCalledWith(
+      hardCancelPath(upcoming.id),
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('Leaves the appointment alone when the admin keeps it', async () => {
+    const { api } = await openDashboard(practiceCancelling(() => upcoming));
+
+    await userEvent.click(await appointments().findByRole('button', { name: cancelButton }));
+    await userEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(appointments().getByText('Grace Hopper')).toBeVisible();
+    expect(api.request).not.toHaveBeenCalledWith(hardCancelPath(upcoming.id), expect.anything());
+  });
+
+  it('Explains a refusal and refreshes the list', async () => {
+    await openDashboard(
+      practiceCancelling(() => {
+        throw new ApiError(409, { code: errorCodes.ALREADY_CANCELLED, message: 'Cancelled' });
+      }),
+    );
+
+    await userEvent.click(await appointments().findByRole('button', { name: cancelButton }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel appointment' }));
+
+    expect(await appointments().findByRole('alert')).toHaveTextContent(
+      'That appointment was already cancelled. The list is up to date again.',
+    );
+    expect(await appointments().findByText('No appointments match these filters.')).toBeVisible();
   });
 });

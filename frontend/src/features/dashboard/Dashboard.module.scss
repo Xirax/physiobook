@@ -24,6 +24,21 @@
   font-size: 0.875rem;
 }
 
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.success {
+  margin: 0;
+  color: var(--colour-accent);
+  font-weight: 600;
+}
+
 .empty {
   margin: 0;
   color: var(--colour-text-muted);

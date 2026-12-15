@@ -13,7 +13,10 @@ const STATUS_LABELS: Record<AppointmentStatus, string> = {
 export interface AppointmentsListProps {
   view: QueryView<AdminAppointment[]>;
   timezone: string;
+  onCancel: (appointment: AdminAppointment) => void;
 }
+
+type TableProps = Omit<AppointmentsListProps, 'view'> & { appointments: AdminAppointment[] };
 
 const FailedNotice = ({ message, onRetry }: { message: string; onRetry: () => void }) => (
   <div className={styles.alert} role="alert">
@@ -24,13 +27,7 @@ const FailedNotice = ({ message, onRetry }: { message: string; onRetry: () => vo
   </div>
 );
 
-const AppointmentsTable = ({
-  appointments,
-  timezone,
-}: {
-  appointments: AdminAppointment[];
-  timezone: string;
-}) => {
+const AppointmentsTable = ({ appointments, timezone, onCancel }: TableProps) => {
   if (appointments.length === 0) {
     return <p className={styles.empty}>No appointments match these filters.</p>;
   }
@@ -42,6 +39,9 @@ const AppointmentsTable = ({
           <th scope="col">When</th>
           <th scope="col">Patient</th>
           <th scope="col">Status</th>
+          <th scope="col">
+            <span className={styles.visuallyHidden}>Actions</span>
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -56,6 +56,20 @@ const AppointmentsTable = ({
               <span className={styles.muted}>{appointment.patient.email}</span>
             </td>
             <td>{STATUS_LABELS[appointment.status]}</td>
+            <td>
+              {appointment.status === 'active' && (
+                <button
+                  className={styles.secondary}
+                  type="button"
+                  aria-label={`Cancel ${appointment.patient.full_name}’s appointment on ${slotLabel(appointment, timezone)}`}
+                  onClick={() => {
+                    onCancel(appointment);
+                  }}
+                >
+                  Cancel
+                </button>
+              )}
+            </td>
           </tr>
         ))}
       </tbody>
@@ -63,7 +77,7 @@ const AppointmentsTable = ({
   );
 };
 
-export const AppointmentsList = ({ view, timezone }: AppointmentsListProps) => {
+export const AppointmentsList = ({ view, ...table }: AppointmentsListProps) => {
   switch (view.status) {
     case 'pending':
       return <p role="status">Loading the appointments…</p>;
@@ -78,10 +92,10 @@ export const AppointmentsList = ({ view, timezone }: AppointmentsListProps) => {
             message="The latest appointments could not be fetched. These are the ones loaded earlier."
             onRetry={view.onRetry}
           />
-          <AppointmentsTable appointments={view.data} timezone={timezone} />
+          <AppointmentsTable appointments={view.data} {...table} />
         </>
       );
     case 'success':
-      return <AppointmentsTable appointments={view.data} timezone={timezone} />;
+      return <AppointmentsTable appointments={view.data} {...table} />;
   }
 };

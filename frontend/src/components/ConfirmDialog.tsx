@@ -6,6 +6,7 @@ export interface ConfirmDialogProps {
   title: string;
   confirmLabel: string;
   pendingLabel: string;
+  cancelLabel?: string;
   pending: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -16,6 +17,7 @@ export const ConfirmDialog = ({
   title,
   confirmLabel,
   pendingLabel,
+  cancelLabel = 'Cancel',
   pending,
   onConfirm,
   onCancel,
@@ -108,7 +110,7 @@ export const ConfirmDialog = ({
             {pending ? pendingLabel : confirmLabel}
           </button>
           <button className={styles.secondary} type="button" onClick={onCancel} disabled={pending}>
-            Cancel
+            {cancelLabel}
           </button>
         </div>
       </div>

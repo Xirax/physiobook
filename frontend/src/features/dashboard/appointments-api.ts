@@ -1,6 +1,6 @@
-import { adminAppointmentsResponseSchema } from '@physiobook/shared';
+import { adminAppointmentsResponseSchema, appointmentSchema } from '@physiobook/shared';
 import type { AdminAppointmentsQuery } from '@physiobook/shared';
-import { skipToken, useQuery } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '../auth/useAuth';
 
@@ -32,5 +32,19 @@ export function useAdminAppointments(query: AdminAppointmentsQuery | null) {
               schema: adminAppointmentsResponseSchema,
               signal,
             }),
+  });
+}
+
+export const hardCancelPath = (id: string) => `${ADMIN_APPOINTMENTS_PATH}/${id}/cancel`;
+
+/** Refetches the lists either way: a refusal (already cancelled, already started) means they were stale. */
+export function useHardCancelAppointment() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) =>
+      api.request(hardCancelPath(id), { method: 'POST', schema: appointmentSchema }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: appointmentKeys.all }),
   });
 }

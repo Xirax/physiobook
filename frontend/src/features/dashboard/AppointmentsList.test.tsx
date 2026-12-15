@@ -34,6 +34,7 @@ describe('AppointmentsList', () => {
       <AppointmentsList
         view={{ status: 'success', data: [grace, alan] }}
         timezone="Europe/Warsaw"
+        onCancel={vi.fn()}
       />,
     );
 
@@ -44,31 +45,46 @@ describe('AppointmentsList', () => {
           .map((cell) => cell.textContent),
       ),
     ).toEqual([
-      ['Monday, 2 November 2026, 09:00–10:00', 'Grace Hoppergrace@example.com', 'Active'],
+      ['Monday, 2 November 2026, 09:00–10:00', 'Grace Hoppergrace@example.com', 'Active', 'Cancel'],
       [
         'Tuesday, 3 November 2026, 14:00–15:00',
         'Alan Turingalan@example.com',
         'Cancelled by practice',
+        '',
       ],
     ]);
   });
 
   it('Says when nothing matches', () => {
-    render(<AppointmentsList view={{ status: 'success', data: [] }} timezone="Europe/Warsaw" />);
+    render(
+      <AppointmentsList
+        view={{ status: 'success', data: [] }}
+        timezone="Europe/Warsaw"
+        onCancel={vi.fn()}
+      />,
+    );
 
     expect(screen.getByText('No appointments match these filters.')).toBeVisible();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
   it('Says it is loading before the first answer', () => {
-    render(<AppointmentsList view={{ status: 'pending' }} timezone="Europe/Warsaw" />);
+    render(
+      <AppointmentsList view={{ status: 'pending' }} timezone="Europe/Warsaw" onCancel={vi.fn()} />,
+    );
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading the appointments…');
   });
 
   it('Offers a retry when the list cannot be loaded', async () => {
     const onRetry = vi.fn();
-    render(<AppointmentsList view={{ status: 'error', onRetry }} timezone="Europe/Warsaw" />);
+    render(
+      <AppointmentsList
+        view={{ status: 'error', onRetry }}
+        timezone="Europe/Warsaw"
+        onCancel={vi.fn()}
+      />,
+    );
 
     expect(screen.getByRole('alert')).toHaveTextContent('The appointments could not be loaded.');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -80,10 +96,32 @@ describe('AppointmentsList', () => {
       <AppointmentsList
         view={{ status: 'stale', data: [grace], onRetry: vi.fn() }}
         timezone="Europe/Warsaw"
+        onCancel={vi.fn()}
       />,
     );
 
     expect(screen.getByRole('alert')).toHaveTextContent('could not be fetched');
     expect(rows()).toHaveLength(1);
+  });
+
+  it('Offers a cancel only on active appointments, naming whose and when', async () => {
+    const onCancel = vi.fn();
+    render(
+      <AppointmentsList
+        view={{ status: 'success', data: [grace, alan] }}
+        timezone="Europe/Warsaw"
+        onCancel={onCancel}
+      />,
+    );
+
+    const cancels = screen.getAllByRole('button', { name: /^Cancel / });
+    expect(cancels).toHaveLength(1);
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Cancel Grace Hopper’s appointment on Monday, 2 November 2026, 09:00–10:00',
+      }),
+    );
+    expect(onCancel).toHaveBeenCalledWith(grace);
   });
 });
