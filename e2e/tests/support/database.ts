@@ -14,17 +14,22 @@ export interface Occupancy {
   appointments: number;
 }
 
-export async function activeOccupancyAt(start: string): Promise<Occupancy> {
+export async function activeOccupancyAt(
+  start: string,
+  practitionerEmail: string,
+): Promise<Occupancy> {
   const { pool, close } = createDatabase(databaseUrl(), { max: 1 });
 
   try {
     const { rows } = await pool.query<Occupancy>(
       `SELECT count(*)::int AS blocks, count(appointments.id)::int AS appointments
          FROM calendar_blocks
+         JOIN users AS practitioner ON practitioner.id = calendar_blocks.practitioner_id
          LEFT JOIN appointments ON appointments.block_id = calendar_blocks.id
-        WHERE calendar_blocks.status = 'active'
+        WHERE practitioner.email = $2
+          AND calendar_blocks.status = 'active'
           AND lower(calendar_blocks.period) = $1::timestamptz`,
-      [start],
+      [start, practitionerEmail],
     );
 
     return rows[0] ?? { blocks: 0, appointments: 0 };
