@@ -35,7 +35,7 @@ physiobook/
 │       └── init.sql          # extensions (btree_gist, citext) on first boot — single source
 ├── .github/
 │   └── workflows/
-│       ├── ci.yml            # lint → typecheck → unit/integration → coverage → e2e
+│       ├── ci.yml            # lint → typecheck → format → unit/integration → coverage → e2e
 │       └── docker-smoke.yml  # compose up → healthchecks → btree_gist → down
 ├── docker-compose.yml        # Postgres + Mailpit + backend + worker + frontend
 ├── docker-compose.override.yml   # local dev tweaks (hot reload w/ polling, exposed ports); auto-applied

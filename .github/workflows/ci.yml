@@ -1,6 +1,6 @@
 # PhysioBook CI (ticket 0.3).
 #
-# install → lint → typecheck → unit/integration → coverage → e2e, failing fast.
+# install → lint → typecheck → format → unit/integration → coverage → e2e, failing fast.
 #
 # Deliberately ONE job with ordered steps rather than a job per stage. Separate
 # jobs would each pay a fresh checkout + install (~the cost of the actual work
@@ -41,7 +41,7 @@ env:
 
 jobs:
   verify:
-    # Stages: install → lint → typecheck → unit/integration → coverage → e2e.
+    # Stages: install → lint → typecheck → format → unit/integration → coverage → e2e.
     #
     # Deliberately NOT spelled out in `name:`. Branch protection matches the
     # required status check by this exact string, so listing the stages here
@@ -87,6 +87,9 @@ jobs:
 
       - name: Typecheck
         run: pnpm typecheck
+
+      - name: Format
+        run: pnpm format:check
 
       # Unit + integration in one command. Integration tests provision Postgres
       # through Testcontainers against the runner's own Docker daemon
