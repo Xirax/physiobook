@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { newPatient, register } from './support/auth.js';
 import { firstOpenSlot, openWeek, type PickedSlot } from './support/booking.js';
-import { activeAppointmentsAt } from './support/database.js';
+import { activeOccupancyAt } from './support/database.js';
 
 const booked = (page: Page) => page.getByRole('status').filter({ hasText: 'Booked:' });
 
@@ -41,7 +41,7 @@ test('two patients confirming one slot together: one books it, the other is told
     await expect(taken(loser)).toBeVisible();
     await expect(loser.getByRole('button', { name: slot.label, exact: true })).toHaveCount(0);
 
-    expect(await activeAppointmentsAt(slot.start)).toBe(1);
+    expect(await activeOccupancyAt(slot.start)).toEqual({ blocks: 1, appointments: 1 });
   } finally {
     await Promise.all(contexts.map((context) => context.close()));
   }
