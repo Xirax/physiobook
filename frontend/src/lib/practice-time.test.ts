@@ -6,6 +6,7 @@ import {
   dateRangeLabel,
   dayRange,
   groupSlotsByDay,
+  instantLabel,
   practiceInstant,
   rangeLabel,
   slotLabel,
@@ -64,6 +65,14 @@ describe('slotLabel', () => {
     expect(
       slotLabel(slot('2026-11-02T23:00:00.000Z', '2026-11-03T00:00:00.000Z'), 'Europe/Warsaw'),
     ).toBe('Tuesday, 3 November 2026, 00:00–01:00');
+  });
+});
+
+describe('instantLabel', () => {
+  it('Reads one instant on the practice wall clock', () => {
+    expect(instantLabel('2026-11-02T08:00:00.000Z', 'Europe/Warsaw')).toBe(
+      'Monday, 2 November 2026, 09:00',
+    );
   });
 });
 

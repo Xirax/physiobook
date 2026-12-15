@@ -69,6 +69,24 @@ export function slotLabel({ start, end }: Slot, timezone: string): string {
   return `${day.format(new Date(start))}, ${time.format(new Date(start))}–${time.format(new Date(end))}`;
 }
 
+/** One instant as "Monday, 2 November 2026, 09:00" on the practice's wall clock. */
+export function instantLabel(instant: string, timezone: string): string {
+  const day = new Intl.DateTimeFormat(LOCALE, {
+    timeZone: timezone,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  const time = new Intl.DateTimeFormat(LOCALE, {
+    timeZone: timezone,
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  return `${day.format(new Date(instant))}, ${time.format(new Date(instant))}`;
+}
+
 export interface SlotDay {
   date: string;
   label: string;
