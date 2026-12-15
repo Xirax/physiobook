@@ -3,6 +3,7 @@ import type { TimeOff } from '@physiobook/shared';
 import { rangeLabel } from '../../lib/practice-time';
 import type { QueryView } from '../../lib/query-view';
 import styles from './Dashboard.module.scss';
+import { FailedNotice } from './FailedNotice';
 
 export interface TimeOffListProps {
   view: QueryView<TimeOff[]>;
@@ -12,15 +13,6 @@ export interface TimeOffListProps {
 }
 
 type ItemsProps = Omit<TimeOffListProps, 'view'> & { items: TimeOff[] };
-
-const FailedNotice = ({ message, onRetry }: { message: string; onRetry: () => void }) => (
-  <div className={styles.alert} role="alert">
-    <p>{message}</p>
-    <button className={styles.secondary} type="button" onClick={onRetry}>
-      Try again
-    </button>
-  </div>
-);
 
 const Items = ({ items, timezone, removing, onRemove }: ItemsProps) => {
   if (items.length === 0) return <p className={styles.empty}>No upcoming time off.</p>;

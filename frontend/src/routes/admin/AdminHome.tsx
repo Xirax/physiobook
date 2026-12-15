@@ -1,6 +1,7 @@
 import { usePracticeSettings } from '../../features/availability/availability-api';
 import { AppointmentsSection } from '../../features/dashboard/AppointmentsSection';
 import styles from '../../features/dashboard/Dashboard.module.scss';
+import { FailedNotice } from '../../features/dashboard/FailedNotice';
 import { TimeOffSection } from '../../features/dashboard/TimeOffSection';
 import { WorkloadSection } from '../../features/dashboard/WorkloadSection';
 import { queryView } from '../../lib/query-view';
@@ -27,12 +28,10 @@ export const AdminHome = () => {
       {settings.status === 'pending' && <p role="status">Loading the practice settings…</p>}
 
       {settings.status === 'error' && (
-        <div className={styles.alert} role="alert">
-          <p>The practice settings could not be loaded.</p>
-          <button className={styles.secondary} type="button" onClick={settings.onRetry}>
-            Try again
-          </button>
-        </div>
+        <FailedNotice
+          message="The practice settings could not be loaded."
+          onRetry={settings.onRetry}
+        />
       )}
 
       {(settings.status === 'success' || settings.status === 'stale') && (

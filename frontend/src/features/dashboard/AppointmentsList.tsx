@@ -3,6 +3,7 @@ import type { AdminAppointment, AppointmentStatus } from '@physiobook/shared';
 import { slotLabel } from '../../lib/practice-time';
 import type { QueryView } from '../../lib/query-view';
 import styles from './Dashboard.module.scss';
+import { FailedNotice } from './FailedNotice';
 
 const STATUS_LABELS: Record<AppointmentStatus, string> = {
   active: 'Active',
@@ -17,15 +18,6 @@ export interface AppointmentsListProps {
 }
 
 type TableProps = Omit<AppointmentsListProps, 'view'> & { appointments: AdminAppointment[] };
-
-const FailedNotice = ({ message, onRetry }: { message: string; onRetry: () => void }) => (
-  <div className={styles.alert} role="alert">
-    <p>{message}</p>
-    <button className={styles.secondary} type="button" onClick={onRetry}>
-      Try again
-    </button>
-  </div>
-);
 
 const AppointmentsTable = ({ appointments, timezone, onCancel }: TableProps) => {
   if (appointments.length === 0) {

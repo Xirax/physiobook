@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { calendarDate, dateRangeLabel } from '../../lib/practice-time';
 import { queryView } from '../../lib/query-view';
 import styles from './Dashboard.module.scss';
+import { FailedNotice } from './FailedNotice';
 import { useWorkload } from './workload-api';
 import { WorkloadChart } from './WorkloadChart';
 import { workloadRange } from './workload-range';
@@ -49,16 +50,14 @@ export const WorkloadSection = ({ timezone }: { timezone: string }) => {
       {view.status === 'pending' && <p role="status">Loading the workload…</p>}
 
       {(view.status === 'error' || view.status === 'stale') && (
-        <div className={styles.alert} role="alert">
-          <p>
-            {view.status === 'error'
+        <FailedNotice
+          message={
+            view.status === 'error'
               ? 'The workload could not be loaded.'
-              : 'The latest workload could not be fetched. This is the one loaded earlier.'}
-          </p>
-          <button className={styles.secondary} type="button" onClick={view.onRetry}>
-            Try again
-          </button>
-        </div>
+              : 'The latest workload could not be fetched. This is the one loaded earlier.'
+          }
+          onRetry={view.onRetry}
+        />
       )}
 
       {(view.status === 'success' || view.status === 'stale') && (
