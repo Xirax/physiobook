@@ -79,10 +79,11 @@ pnpm db:seed:e2e      # the known schedule the e2e specs need (overwrites busine
 
 Integration tests need Docker running, because they run against real PostgreSQL rather than mocks.
 
-End-to-end tests run against the production-like stack:
+End-to-end tests run against the production-like stack. Every spec registers or logs in from the same address, so raise the auth rate limit in `.env` first, as CI does; at the default of 10 a minute, a second run within the same minute gets a 429:
 
 ```bash
 pnpm --filter @physiobook/e2e test:e2e:install   # Chromium, once per machine
+# in .env: AUTH_RATE_LIMIT_MAX=1000   (local test stacks only)
 docker compose -f docker-compose.yml up -d --build --wait
 pnpm db:migrate && pnpm db:seed:e2e
 pnpm test:e2e
