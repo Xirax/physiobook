@@ -142,6 +142,9 @@ importers:
 
   e2e:
     devDependencies:
+      '@physiobook/db':
+        specifier: workspace:*
+        version: link:../db
       '@playwright/test':
         specifier: ^1.66.0
         version: 1.66.0
