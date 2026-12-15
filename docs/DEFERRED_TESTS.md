@@ -166,3 +166,35 @@ click-to-Postgres path waits for E7.
 | Extended error bodies survive the api-client                 | `frontend/src/lib/api-client.test.ts`                                                    |
 | `GET /time-off` contents, ordering, scope; 403/401           | `backend/src/modules/availability/time-off*.test.ts`                                     |
 | Proxy entries reach the backend                              | verified by hand on the dev stack (5.4); E2E pays it                                     |
+
+---
+
+## E6.2 — User panel UI → owed by **E7.1**
+
+**Why deferred:** the same missing harness as E1.5 above — `e2e/` is still a
+placeholder and standing Playwright up is 7.1's scope. Agreed when 6.2 was
+planned; 7.1's description now names this scenario.
+
+**What this costs:** the RTL suite stubs the api-client, so it proves the panel
+reacts correctly to the list and to a 200 or 422 from the cancel, but not that
+`GET /appointments/me` and `DELETE /appointments/:id` reach the real backend, or
+that `can_cancel` on a real row agrees with what the real cancel accepts.
+
+### Cases still owed
+
+- [ ] **View the panel:** a patient with an upcoming appointment opens
+      `/my-appointments` → it is listed on the practice clock and the countdown
+      to it is shown.
+- [ ] **Cancel an eligible appointment:** Cancel → confirm → "Cancelled …", the
+      row is tagged "Cancelled" after the refetch, and the countdown moves on or
+      disappears.
+
+### Already covered — do not rewrite
+
+| Behaviour                                                       | Where                                                                                              |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Nearest active appointment, formatting, ticking, roll-over      | `frontend/src/features/my-appointments/next-appointment.test.ts`, `Countdown.test.tsx`             |
+| Disabled cancel inside the cutoff + explanation; cancelled tags | `frontend/src/features/my-appointments/UpcomingList.test.tsx`, `PastList.test.tsx`                 |
+| Cancel flow: confirm, keep, refetch, 422 explained, empty state | `frontend/src/routes/MyAppointments.test.tsx`                                                      |
+| Hooks hit the right paths and refetch on success and refusal    | `frontend/src/features/my-appointments/my-appointments-api.test.tsx`                               |
+| `can_cancel` agrees with the cancel endpoint                    | `backend/src/modules/appointments/my-appointments.service.test.ts`, `appointments.my-list.test.ts` |
