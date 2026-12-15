@@ -21,6 +21,7 @@
     "db:generate": "pnpm --filter @physiobook/db db:generate",
     "db:migrate": "pnpm --filter @physiobook/db db:migrate",
     "db:seed": "pnpm --filter @physiobook/db db:seed",
+    "db:seed:e2e": "pnpm --filter @physiobook/db db:seed:e2e",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

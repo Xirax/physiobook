@@ -51,7 +51,7 @@ export default tseslint.config(
   // stray debug output out of request handlers; for a script a human runs from
   // a terminal, stdout is the entire user interface.
   {
-    files: ['db/src/migrate.ts', 'db/src/seed.ts'],
+    files: ['db/src/migrate.ts', 'db/src/seed.ts', 'db/src/seed-e2e.ts'],
     rules: {
       'no-console': 'off',
     },
