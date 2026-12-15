@@ -20,7 +20,17 @@ const backendOrigin = process.env['BACKEND_ORIGIN'] ?? 'http://localhost:3000';
  * Each entry is a prefix, so no SPA route may begin with one — which is why the
  * patient's page is `/my-appointments`, not `/appointments`.
  */
-const apiPaths = ['/auth', '/health', '/business-hours', '/settings', '/slots', '/appointments'];
+const apiPaths = [
+  '/auth',
+  '/health',
+  '/business-hours',
+  '/settings',
+  '/slots',
+  '/appointments',
+  '/time-off',
+  '/admin/workload',
+  '/admin/appointments',
+];
 
 export default defineConfig({
   plugins: [react()],
