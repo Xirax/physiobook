@@ -1,11 +1,17 @@
 import type { FastifyInstance } from 'fastify';
 import fp from 'fastify-plugin';
 
-import { createBoss, createJobQueue, type JobQueue, startBoss } from '../jobs/boss.js';
+import {
+  createBoss,
+  createJobQueue,
+  type JobFastForward,
+  type JobQueue,
+  startBoss,
+} from '../jobs/boss.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
-    jobs: JobQueue;
+    jobs: JobQueue & JobFastForward;
   }
 }
 

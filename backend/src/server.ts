@@ -7,6 +7,7 @@ import { businessHoursRoutes } from './modules/availability/business-hours.route
 import { slotsRoutes } from './modules/availability/slots.routes.js';
 import { timeOffRoutes } from './modules/availability/time-off.routes.js';
 import { dashboardRoutes } from './modules/dashboard/dashboard.routes.js';
+import { e2eRoutes } from './modules/e2e/e2e.routes.js';
 import { settingsRoutes } from './modules/settings/settings.routes.js';
 import authPlugin from './plugins/auth.js';
 import cookiePlugin from './plugins/cookie.js';
@@ -32,6 +33,7 @@ export interface BuildServerOptions {
   secureCookies: boolean;
   rateLimit: RateLimitOptions;
   trustProxy: boolean | number | string[];
+  e2eHooks?: boolean;
 
   now?: () => Date;
 }
@@ -76,6 +78,10 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     bookingRateLimitMax: options.rateLimit.bookingMax,
     ...(options.now === undefined ? {} : { now: options.now }),
   });
+
+  if (options.e2eHooks === true) {
+    await app.register(e2eRoutes);
+  }
 
   return app;
 }

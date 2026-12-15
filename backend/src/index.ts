@@ -19,6 +19,7 @@ const app = await buildServer({
     timeWindow: env.AUTH_RATE_LIMIT_WINDOW_SECONDS * 1000,
   },
   trustProxy: env.TRUST_PROXY,
+  e2eHooks: env.E2E_HOOKS,
 });
 
 try {

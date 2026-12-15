@@ -51,8 +51,22 @@ export interface JobQueue {
   send: (name: QueueName, data?: object | null, options?: SendOptions) => Promise<string | null>;
 }
 
-export function createJobQueue(boss: PgBoss): JobQueue {
+/** For the E2E hooks only: makes the queued jobs whose payload contains `data` due now. */
+export interface JobFastForward {
+  runNow: (name: QueueName, data: object) => Promise<number>;
+}
+
+export function createJobQueue(boss: PgBoss): JobQueue & JobFastForward {
   return {
     send: (name, data = null, options = {}) => boss.send(name, data, options),
+    runNow: async (name, data) => {
+      const queued = await boss.findJobs(name, { data, queued: true });
+
+      for (const { id } of queued) {
+        await boss.update(name, undefined, { id, startAfter: new Date() });
+      }
+
+      return queued.length;
+    },
   };
 }

@@ -112,6 +112,29 @@ describe('loadEnv', () => {
     });
   });
 
+  describe('E2E_HOOKS, which exposes the test-only routes', () => {
+    it('Is off unless set to true', () => {
+      expect(loadEnv(valid).E2E_HOOKS).toBe(false);
+      expect(loadEnv({ ...valid, E2E_HOOKS: '' }).E2E_HOOKS).toBe(false);
+      expect(loadEnv({ ...valid, E2E_HOOKS: 'true' }).E2E_HOOKS).toBe(true);
+    });
+
+    it('Refuses anything but true/false', () => {
+      expect(() => loadEnv({ ...valid, E2E_HOOKS: 'yes' })).toThrow(/E2E_HOOKS/);
+    });
+
+    it('Refuses to boot in production with the hooks on', () => {
+      expect(() =>
+        loadEnv({
+          ...valid,
+          JWT_SECRET: 'y'.repeat(48),
+          NODE_ENV: 'production',
+          E2E_HOOKS: 'true',
+        }),
+      ).toThrow(/E2E_HOOKS/);
+    });
+  });
+
   it('Rejects an unknown NODE_ENV', () => {
     expect(() => loadEnv({ ...valid, NODE_ENV: 'staging' })).toThrow(/NODE_ENV/);
   });

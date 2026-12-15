@@ -19,6 +19,7 @@ export interface TestAppOptions {
   refreshRateLimitMax?: number;
   bookingRateLimitMax?: number;
   trustProxy?: boolean | number | string[];
+  e2eHooks?: boolean;
 }
 
 export function buildTestApp({
@@ -32,6 +33,7 @@ export function buildTestApp({
   refreshRateLimitMax = TEST_RATE_LIMIT_MAX,
   bookingRateLimitMax = TEST_RATE_LIMIT_MAX,
   trustProxy = false,
+  e2eHooks = false,
 }: TestAppOptions): Promise<FastifyInstance> {
   return buildServer({
     databaseUrl,
@@ -46,6 +48,7 @@ export function buildTestApp({
       timeWindow: 60_000,
     },
     trustProxy,
+    e2eHooks,
     logger: false,
     ...(databasePoolMax === undefined ? {} : { databasePoolMax }),
     ...(now === undefined ? {} : { now }),
