@@ -16,19 +16,15 @@ import { defineConfig } from 'vitest/config';
  */
 
 /**
- * Placeholder coverage gate.
+ * Coverage gate (ticket 7.4): lines and branches must reach the threshold, or
+ * the run fails. Functions and statements are reported, not gated.
  *
- * The mechanism ships now so it cannot be "added later" and quietly never be;
- * the real number is set in ticket 7.4 once there is a suite worth measuring.
- * Until then the threshold defaults to 0 — the empty scaffold stays green
- * without anyone disabling the gate, which is the failure mode this default is
- * chosen to avoid.
- *
- * Override per-run without touching this file:
+ * The default matches CI, so a local `pnpm test:coverage` gives the same
+ * verdict. Override per-run without touching this file:
  *   COVERAGE_THRESHOLD=80 pnpm test:coverage
  * CI sets it from a single `env:` key in .github/workflows/ci.yml.
  */
-const coverageThreshold = Number(process.env['COVERAGE_THRESHOLD'] ?? 0);
+const coverageThreshold = Number(process.env['COVERAGE_THRESHOLD'] ?? 90);
 
 if (!Number.isFinite(coverageThreshold) || coverageThreshold < 0 || coverageThreshold > 100) {
   throw new Error(
@@ -56,14 +52,9 @@ export default defineConfig({
       all: true,
       // Every package that holds production code, whether or not it owns a test
       // suite yet. db/ has no `projects` entry — it has no tests of its own —
-      // but its client and migration runner are on the production path and are
+      // but its client and schema are on the production path and are
       // exercised by the backend's harness, so leaving them out would make the
       // gate measure a strictly smaller repo than it appears to.
-      //
-      // Two db/src rows read lower than the code is exercised, and ticket 7.4
-      // should not chase them: the migration runner executes in Vitest's
-      // globalSetup, which the provider does not instrument, and seed.ts is a
-      // dev/demo script no test may depend on.
       include: [
         'backend/src/**/*.ts',
         'db/src/**/*.ts',
@@ -78,6 +69,11 @@ export default defineConfig({
         // The client's equivalent: it mounts the tree into a real document, so
         // Playwright is what exercises it, not jsdom.
         'frontend/src/main.tsx',
+        // The migration runner executes in Vitest's globalSetup, which the
+        // provider does not instrument; seed.ts is a dev/demo script no test
+        // may depend on (ticket 7.4).
+        'db/src/migrate.ts',
+        'db/src/seed.ts',
         // Test files are co-located with the code they cover (PROJECT_STRUCTURE.md
         // §4). `all: true` would otherwise report the suite's own coverage of
         // itself, inflating every number with files that are 100% by definition.
@@ -86,9 +82,7 @@ export default defineConfig({
 
       thresholds: {
         lines: coverageThreshold,
-        functions: coverageThreshold,
         branches: coverageThreshold,
-        statements: coverageThreshold,
       },
     },
   },

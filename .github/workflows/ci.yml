@@ -34,10 +34,9 @@ permissions:
   contents: read
 
 env:
-  # The coverage gate. Placeholder at 0 for the empty scaffold; ticket 7.4
-  # raises it to a real number. Changing it here changes it for the whole
-  # pipeline — vitest.config.ts reads this variable.
-  COVERAGE_THRESHOLD: 0
+  # The coverage gate on lines and branches (ticket 7.4). Changing it here
+  # changes it for the whole pipeline — vitest.config.ts reads this variable.
+  COVERAGE_THRESHOLD: 90
 
 jobs:
   verify:
@@ -121,18 +120,21 @@ jobs:
           {
             echo "## Coverage"
             echo
-            echo "Gate: **${COVERAGE_THRESHOLD}%** (placeholder until ticket 7.4)"
+            echo "Gate: **${COVERAGE_THRESHOLD}%** on lines and branches; functions and statements are reported only"
             echo
             echo "| Metric | Covered | Total | % | |"
             echo "| --- | ---: | ---: | ---: | :-: |"
-            # Exactly the four metrics the gate checks, in a fixed order —
-            # iterating the object instead would also print `branchesTrue`,
-            # which is an artifact of the report format (pct "Unknown") and
-            # nothing anyone is measured against.
+            # The four standard metrics in a fixed order — iterating the object
+            # instead would also print `branchesTrue`, which is an artifact of
+            # the report format (pct "Unknown") and nothing anyone is measured
+            # against. Only the gated metrics get a verdict.
             jq -r --argjson gate "${COVERAGE_THRESHOLD}" '
               ["lines", "statements", "functions", "branches"][] as $metric
               | .total[$metric]
-              | "| \($metric) | \(.covered) | \(.total) | \(.pct)% | \(if .pct >= $gate then "✅" else "❌" end) |"
+              | (if $metric == "lines" or $metric == "branches"
+                 then (if .pct >= $gate then "✅" else "❌" end)
+                 else "—" end) as $verdict
+              | "| \($metric) | \(.covered) | \(.total) | \(.pct)% | \($verdict) |"
             ' "$summary"
           } >> "$GITHUB_STEP_SUMMARY"
 

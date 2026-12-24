@@ -89,6 +89,13 @@ declare module 'vitest' {
  */
 const THROWAWAY_DURABILITY = ['fsync=off', 'synchronous_commit=off', 'full_page_writes=off'];
 
+/**
+ * Every parallel test file holds its own pools (app, pg-boss, harness) on this
+ * one server; the default 100 ran out under a full coverage run and surfaced as
+ * 53300 "too many clients" — a 500 inside a race test, a failed query elsewhere.
+ */
+const PARALLEL_FILE_CONNECTIONS = ['max_connections=300'];
+
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
   // No init script is mounted into /docker-entrypoint-initdb.d, on purpose: the
   // image would run it against the container's *default* database, which no
@@ -98,7 +105,13 @@ export default async function setup(project: TestProject): Promise<() => Promise
   // property that matters (PROJECT_STRUCTURE.md §5).
   const [postgresStart, mailpitStart] = await Promise.allSettled([
     new PostgreSqlContainer(POSTGRES_IMAGE)
-      .withCommand(['postgres', ...THROWAWAY_DURABILITY.flatMap((setting) => ['-c', setting])])
+      .withCommand([
+        'postgres',
+        ...[...THROWAWAY_DURABILITY, ...PARALLEL_FILE_CONNECTIONS].flatMap((setting) => [
+          '-c',
+          setting,
+        ]),
+      ])
       .start(),
     new GenericContainer(MAILPIT_IMAGE)
       .withExposedPorts(MAILPIT_SMTP_PORT, MAILPIT_API_PORT)
