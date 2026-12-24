@@ -16,19 +16,15 @@ import { defineConfig } from 'vitest/config';
  */
 
 /**
- * Placeholder coverage gate.
+ * Coverage gate (ticket 7.4): lines and branches must reach the threshold, or
+ * the run fails. Functions and statements are reported, not gated.
  *
- * The mechanism ships now so it cannot be "added later" and quietly never be;
- * the real number is set in ticket 7.4 once there is a suite worth measuring.
- * Until then the threshold defaults to 0 — the empty scaffold stays green
- * without anyone disabling the gate, which is the failure mode this default is
- * chosen to avoid.
- *
- * Override per-run without touching this file:
+ * The default matches CI, so a local `pnpm test:coverage` gives the same
+ * verdict. Override per-run without touching this file:
  *   COVERAGE_THRESHOLD=80 pnpm test:coverage
  * CI sets it from a single `env:` key in .github/workflows/ci.yml.
  */
-const coverageThreshold = Number(process.env['COVERAGE_THRESHOLD'] ?? 0);
+const coverageThreshold = Number(process.env['COVERAGE_THRESHOLD'] ?? 90);
 
 if (!Number.isFinite(coverageThreshold) || coverageThreshold < 0 || coverageThreshold > 100) {
   throw new Error(
@@ -86,9 +82,7 @@ export default defineConfig({
 
       thresholds: {
         lines: coverageThreshold,
-        functions: coverageThreshold,
         branches: coverageThreshold,
-        statements: coverageThreshold,
       },
     },
   },
