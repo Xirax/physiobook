@@ -81,6 +81,12 @@ Holds the practitioner-wide configuration so business rules are data, not magic 
 | `cancellation_cutoff_hours` | `integer`     | default `24`                                                    |
 
 - All timestamps are stored in **UTC**; this `timezone` is used to interpret business hours and to render times.
+- **DST handling (decided, 7.4).** Business hours and slots are wall-clock times in this `timezone`, and every slot is one real hour:
+  - **Spring forward** — the missing local hour (02:00 in `Europe/Warsaw`) has no slot.
+  - **Fall back** — the repeated local hour is offered **once, at the earlier offset** (02:00 CEST). The second 02:00 (CET) is not offered and a booking for it is rejected with `422 SLOT_NOT_BOOKABLE`, so that one real hour inside business hours cannot be booked.
+  - **Reminders** — `reminder_lead_hours` is real elapsed time (`start − lead`), not the same wall-clock time a day earlier, so across a switch the reminder's local time moves by an hour. Admin reminder grouping follows real-time adjacency: 01:00 CET and 03:00 CEST on spring-forward day are back to back and group.
+  - Known, outside MVP: the fall-back 02:00 CEST slot ends at 02:00 CET, so its mails read "02:00–02:00" (backlog 8.1, BUG-2).
+  - Proven by `backend/tests/dst/dst.test.ts` through the API on real Postgres; the pure slot grid by `slot-grid.test.ts`.
 
 ---
 
